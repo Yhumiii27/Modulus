@@ -1,4 +1,5 @@
-// Commerce (docs/spec/02–04): customers (D-16: read in Keystone, a prospect created here), deals and their teams (U-2), the
+// Commerce (docs/spec/02–04, 07): the customer register (D-16 of 30 Nov 2026: Modulus is the group's CRM — customers, their
+// sites and professional contacts, the activity log, append-only), deals and their teams (U-2), the
 // configuration lines, the offers (frozen when sent: trigger of migration 0001), the offer reviews (append-only), the sold
 // configurations and their amendments (immutable), the quotation requests with their questionnaires (D-10), qualification,
 // estimate and thread, the project's return (Keystone, D-9) and the know-how notes (append-only). Every column carries its
@@ -7,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, date, doublePrecision, index, integer, jsonb, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { FrozenConfiguration } from '@/domain/offer';
 import {
-  ANSWER_TYPES, CUSTOMER_KINDS, CUSTOMER_SOURCES, DEAL_ORIGINS, DEAL_STATES, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FEEDBACK_STAGES, KNOWHOW_LEVELS,
+  ACTIVITY_KINDS, ANSWER_TYPES, CONTACT_ROLES, CUSTOMER_KINDS, CUSTOMER_SEGMENTS, CUSTOMER_SOURCES, CUSTOMER_STATUSES, SITE_KINDS, DEAL_ORIGINS, DEAL_STATES, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FEEDBACK_STAGES, KNOWHOW_LEVELS,
   KNOWHOW_NOTE_KINDS, LOSS_REASONS, OFFER_STATES, OPTION_CATEGORIES, PG_FORMATS, QUESTION_THEMES, QUOTE_ORIGINS, QUOTE_STATES, REVIEW_DECISIONS, REVIEW_LEVELS,
   TEAM_ROLES, UNITS, VERSION_STATES,
 } from '@/domain/vocab';
@@ -24,12 +25,91 @@ export const customers = modulus.table('customers', {
   country: text('country').notNull(),
   source: text('source').notNull(),
   ...timestamps,
+  /** Commercial status: prospect until the first order, then client (docs/spec/07 § 1). */
+  status: text('status').notNull().default('prospect'),
+  segment: text('segment').notNull().default('other'),
+  /** Account manager in charge of the customer (a Modulus user). */
+  ownerId: uuid('owner_id').references(() => users.id),
+  ownerName: text('owner_name'),
+  /** Short code Keystone keys its projects and clients by (keystone.clients.code3), kept for the transition (§ 5). */
+  code3: text('code3').unique(),
+  /** Code of the subsidiary in Matrix (matrix.pub_filiales.code), for a subsidiary of the group only. */
+  subsidiaryCode: text('subsidiary_code'),
+  legalName: text('legal_name'),
+  vatNumber: text('vat_number'),
+  city: text('city'),
+  website: text('website'),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  archivedByName: text('archived_by_name'),
+  archiveReason: text('archive_reason'),
 }, (t) => [
   check('customers_code_check', matches(t.code, PG_FORMATS.customerCode)),
   check('customers_name_check', notBlank(t.name)),
   check('customers_kind_check', inList(t.kind, CUSTOMER_KINDS)),
   check('customers_country_check', matches(t.country, PG_FORMATS.country)),
   check('customers_source_check', inList(t.source, CUSTOMER_SOURCES)),
+  check('customers_status_check', inList(t.status, CUSTOMER_STATUSES)),
+  check('customers_segment_check', inList(t.segment, CUSTOMER_SEGMENTS)),
+  check('customers_owner_check', sql`(${t.ownerId} is null) = (${t.ownerName} is null) and (${t.ownerName} is null or btrim(${t.ownerName}) <> '')`),
+  check('customers_code3_check', sql`${t.code3} is null or ${t.code3} ~ '${sql.raw(PG_FORMATS.code3)}'`),
+  check('customers_subsidiary_check', sql`${t.subsidiaryCode} is null or (${t.kind} = 'subsidiary' and ${t.subsidiaryCode} ~ '${sql.raw(PG_FORMATS.code3)}')`),
+  check('customers_vat_check', sql`${t.vatNumber} is null or ${t.vatNumber} ~ '${sql.raw(PG_FORMATS.vat)}'`),
+  check('customers_text_check', sql`(${t.legalName} is null or btrim(${t.legalName}) <> '') and (${t.city} is null or btrim(${t.city}) <> '')
+    and (${t.website} is null or ${t.website} ~ '^https?://[^ ]+$')`),
+  check('customers_archive_check', sql`(${t.archivedAt} is null) = (${t.archivedByName} is null) and (${t.archivedAt} is null) = (${t.archiveReason} is null)
+    and (${t.archiveReason} is null or btrim(${t.archiveReason}) <> '')`),
+]);
+
+/** A site of a customer (mine, quarry, plant…): where the equipment is delivered. Archived, never deleted. */
+export const customerSites = modulus.table('customer_sites', {
+  id: id(),
+  customerId: uuid('customer_id').notNull().references(() => customers.id),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull(),
+  country: text('country').notNull(),
+  city: text('city'),
+  /** Altitude in metres (an environment fact the configurator and the quotation questionnaires care about). */
+  altitudeM: integer('altitude_m'),
+  ...timestamps,
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  archiveReason: text('archive_reason'),
+}, (t) => [
+  uniqueIndex('customer_sites_code_idx').on(t.customerId, t.code),
+  check('customer_sites_code_check', matches(t.code, PG_FORMATS.siteCode)),
+  check('customer_sites_name_check', sql`btrim(${t.name}) <> '' and (${t.city} is null or btrim(${t.city}) <> '')`),
+  check('customer_sites_kind_check', inList(t.kind, SITE_KINDS)),
+  check('customer_sites_country_check', matches(t.country, PG_FORMATS.country)),
+  check('customer_sites_altitude_check', sql`${t.altitudeM} is null or ${t.altitudeM} between -500 and 6000`),
+  check('customer_sites_archive_check', sql`(${t.archivedAt} is null) = (${t.archiveReason} is null) and (${t.archiveReason} is null or btrim(${t.archiveReason}) <> '')`),
+]);
+
+/**
+ * A professional contact of a customer (docs/spec/07 § 2): name, job title, role in the decision, professional e-mail and
+ * phone — nothing else (no personal address, no birth date, no private number). Archived when the person leaves.
+ */
+export const customerContacts = modulus.table('customer_contacts', {
+  id: id(),
+  customerId: uuid('customer_id').notNull().references(() => customers.id),
+  siteId: uuid('site_id').references(() => customerSites.id),
+  fullName: text('full_name').notNull(),
+  jobTitle: text('job_title').notNull(),
+  role: text('role').notNull(),
+  email: text('email'),
+  phone: text('phone'),
+  main: boolean('main').notNull().default(false),
+  ...timestamps,
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  archiveReason: text('archive_reason'),
+}, (t) => [
+  index('customer_contacts_customer_idx').on(t.customerId),
+  uniqueIndex('customer_contacts_one_main_idx').on(t.customerId).where(sql`${t.main} and ${t.archivedAt} is null`),
+  check('customer_contacts_text_check', sql`btrim(${t.fullName}) <> '' and btrim(${t.jobTitle}) <> ''`),
+  check('customer_contacts_role_check', inList(t.role, CONTACT_ROLES)),
+  check('customer_contacts_email_check', sql`${t.email} is null or ${t.email} ~ '${sql.raw(PG_FORMATS.email)}'`),
+  check('customer_contacts_phone_check', sql`${t.phone} is null or ${t.phone} ~ '${sql.raw(PG_FORMATS.phone)}'`),
+  check('customer_contacts_archive_check', sql`(${t.archivedAt} is null) = (${t.archiveReason} is null) and (${t.archiveReason} is null or btrim(${t.archiveReason}) <> '')
+    and (${t.archivedAt} is null or not ${t.main})`),
 ]);
 
 export const deals = modulus.table('deals', {
@@ -51,6 +131,8 @@ export const deals = modulus.table('deals', {
   lossReason: text('loss_reason'),
   lossNote: text('loss_note'),
   ...timestamps,
+  /** The customer's site of delivery when it is registered (docs/spec/07 § 1); deliverySite keeps the text shown. */
+  customerSiteId: uuid('customer_site_id').references(() => customerSites.id),
 }, (t) => [
   check('deals_ref_check', matches(t.ref, PG_FORMATS.dealRef)),
   check('deals_case_check', sql`${t.saleCase} in (1, 2, 3)`),
@@ -75,6 +157,31 @@ export const dealMembers = modulus.table('deal_members', {
   primaryKey({ columns: [t.dealId, t.userId] }),
   check('deal_members_role_check', inList(t.role, TEAM_ROLES)),
   check('deal_members_name_check', notBlank(t.userName)),
+]);
+
+/**
+ * The activity log of a customer (docs/spec/07 § 3): calls, meetings, site visits, e-mails, notes — typed text shown as typed,
+ * with an optional deal and contact and the next step agreed. Append-only (trigger, migration 0003): a correction is a new entry.
+ */
+export const customerActivities = modulus.table('customer_activities', {
+  id: id(),
+  customerId: uuid('customer_id').notNull().references(() => customers.id),
+  dealId: uuid('deal_id').references(() => deals.id),
+  contactId: uuid('contact_id').references(() => customerContacts.id),
+  kind: text('kind').notNull(),
+  occurredOn: date('occurred_on').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body'),
+  nextStep: text('next_step'),
+  nextStepOn: date('next_step_on'),
+  authorId: uuid('author_id').references(() => users.id),
+  authorName: text('author_name').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('customer_activities_customer_idx').on(t.customerId),
+  check('customer_activities_kind_check', inList(t.kind, ACTIVITY_KINDS)),
+  check('customer_activities_text_check', sql`btrim(${t.subject}) <> '' and btrim(${t.authorName}) <> '' and (${t.body} is null or btrim(${t.body}) <> '')`),
+  check('customer_activities_next_check', sql`(${t.nextStep} is null or btrim(${t.nextStep}) <> '') and (${t.nextStepOn} is null or (${t.nextStep} is not null and ${t.nextStepOn} >= ${t.occurredOn}))`),
 ]);
 
 /** A configuration line: a machine version × quantity, plus its options (catalogue or specific). */

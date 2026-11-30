@@ -247,7 +247,11 @@ export function RemoveBomLineButton({ code, id }: { code: string; id: string }) 
 
 // ── Deals ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function NewDealForm({ customers, subsidiaries, primary, capexNeed }: { customers: Option[]; subsidiaries: Option[]; primary?: boolean; capexNeed?: boolean }) {
+export function NewDealForm({ customers, subsidiaries, primary, capexNeed, customer, sites }: {
+  customers: Option[]; subsidiaries: Option[]; primary?: boolean; capexNeed?: boolean;
+  /** Opened from a customer sheet: the customer chosen and its sites. */
+  customer?: string; sites?: Option[];
+}) {
   const o = useOpts();
   const { t } = useI18n();
   return (
@@ -256,14 +260,19 @@ export function NewDealForm({ customers, subsidiaries, primary, capexNeed }: { c
         <L label="Sale case" hint="D-3: case 1 comes from an Arche CAPEX; in cases 2 and 3 the customer has no access to the group's tools">
           <Select name="saleCase" defaultValue={capexNeed ? '1' : '3'} options={([1, 2, 3] as const).map((c) => ({ value: String(c), label: t(SALE_CASE_LABEL[c]) }))} />
         </L>
-        <L label="Customer" hint="Read in Keystone (D-16); leave empty for a new prospect"><Select name="customer" options={[{ value: '', label: t('New prospect (below)') }, ...customers]} /></L>
-        <Row>
-          <L label="Prospect name"><Input name="prospectName" /></L>
-          <L label="Country (ISO)"><Input name="prospectCountry" maxLength={2} /></L>
-        </Row>
+        {customer ? <Hidden name="customer" value={customer} /> : (
+          <>
+            <L label="Customer" hint="From the customer register; leave empty for a new prospect"><Select name="customer" options={[{ value: '', label: t('New prospect (below)') }, ...customers]} /></L>
+            <Row>
+              <L label="Prospect name"><Input name="prospectName" /></L>
+              <L label="Country (ISO)"><Input name="prospectCountry" maxLength={2} /></L>
+            </Row>
+          </>
+        )}
+        {sites && sites.length > 0 && <L label="Site of the customer"><Select name="customerSite" options={[{ value: '', label: '—' }, ...sites]} /></L>}
         <L label="Intermediary subsidiary" hint="Case 2"><Select name="intermediary" options={[{ value: '', label: '—' }, ...subsidiaries]} /></L>
-        <L label="Machine need of the CAPEX" hint="Case 1: CPX-YYYY-NNN/BNN"><Input name="capexNeed" placeholder="CPX-2026-014/B01" /></L>
-        <L label="Delivery site"><Input name="site" required /></L>
+        <L label="Machine need of the CAPEX" hint="Case 1: CPX-SSS-YYYY-NN/BNN"><Input name="capexNeed" placeholder="CPX-APM-2026-01/B01" /></L>
+        <L label="Delivery site" hint={sites?.length ? 'Leave empty to take the site of the customer' : undefined}><Input name="site" required={!sites?.length} /></L>
         {!capexNeed && <L label="Origin"><Select name="origin" options={o(DEAL_ORIGINS.filter((x) => x !== 'capex_need'), DEAL_ORIGIN_LABEL)} /></L>}
         <L label="Need expressed"><Textarea name="need" rows={4} required /></L>
         <Row>

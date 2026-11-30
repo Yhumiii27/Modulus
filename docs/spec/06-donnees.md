@@ -13,7 +13,10 @@ Schéma `modulus`, rôle `modulus_app`. Chaque table porte ses contraintes de fo
 | `option_bom_deltas` | ajout / retrait / remplacement par option | jamais de copie de BOM |
 | `price_lists` / `price_list_items` | grilles datées, devise, statut de validation | prix de vente |
 | `cost_budgets` | budget par poste (machine ou option, version) | droits « coûts » |
-| `customers` | clients (si D-3 = dans Modulus) | sinon identifiant externe seulement |
+| `customers` | registre des clients (D-16 du 30 nov. 2026 : Modulus est le CRM, `docs/spec/07-crm.md`) | statut prospect / client, segment, chargé d'affaires, `code3`, code de filiale de Matrix, archivage motivé |
+| `customer_sites` | sites d'un client (mine, carrière, usine…) | code unique par client, altitude, archivage motivé |
+| `customer_contacts` | contacts professionnels | e-mail et téléphone professionnels seulement, un contact principal, archivage motivé |
+| `customer_activities` | journal d'activité (appels, réunions, visites, notes) | ajout seul (déclencheur), prochaine étape datée |
 | `deals` | affaires `AF-AAAA-NNNN` | statut, motif de perte, probabilité |
 | `deal_lines` | lignes de configuration d'une affaire | machine × quantité + options |
 | `offers` / `offer_snapshots` | offres A, B… et leur contenu figé | immuable à l'envoi, référence Codex du PDF |

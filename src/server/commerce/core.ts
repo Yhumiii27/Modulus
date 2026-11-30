@@ -3,10 +3,12 @@
 // caller's transaction, after the caller checked the right; each re-checks the business rules. No `server-only`.
 import { and, eq, inArray } from 'drizzle-orm';
 import { addDaysIso } from '@/lib/dates';
+import { statusAfterOrder } from '@/domain/crm';
+import type { CustomerStatus } from '@/domain/vocab';
 import { priceConfiguration, priceLine, type FrozenConfiguration } from '@/domain/offer';
 import { reviewCleared, reviewOf } from '@/domain/review';
 import { writeAudit } from '@/server/db/helpers';
-import { deals, offers, outbox, soldConfigurations } from '@/server/db/schema';
+import { customers, deals, offers, outbox, soldConfigurations } from '@/server/db/schema';
 import type { Tx } from '@/server/db/types';
 import { Refusal, nextRef } from './refusal';
 import type { ModulusWorld, OfferRow } from './world';
@@ -72,6 +74,13 @@ export async function recordOrder(t: Tx, w: ModulusWorld, offer: OfferRow, a: Ac
   if (others.length) await t.update(offers).set({ state: 'declined', updatedAt: new Date() }).where(and(inArray(offers.id, others), eq(offers.state, 'sent')));
   await t.update(deals).set({ state: 'won', probability: 100, updatedAt: new Date() }).where(eq(deals.id, deal.id));
   await audit(t, a, { objectRef: deal.ref, change: `order recorded: ${ref} v1 from offer ${offer.letter}`, area: 'Deals', entityType: 'sold_configuration', entityId: sold.id });
+  // The first order makes a prospect a client (docs/spec/07 § 1), in the same transaction.
+  const customer = w.customerBy.get(deal.customerId);
+  const status = customer ? statusAfterOrder(customer.status as CustomerStatus) : null;
+  if (customer && status && status !== customer.status) {
+    await t.update(customers).set({ status, updatedAt: new Date() }).where(eq(customers.id, customer.id));
+    await audit(t, a, { objectRef: customer.code, change: `${customer.status} → ${status} (order ${ref})`, area: 'Customers', entityType: 'customer', entityId: customer.id });
+  }
   return ref;
 }
 

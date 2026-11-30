@@ -53,9 +53,46 @@ export const CUSTOMER_KINDS = ['subsidiary', 'mining_site', 'external'] as const
 export type CustomerKind = (typeof CUSTOMER_KINDS)[number];
 export const CUSTOMER_KIND_LABEL: Record<CustomerKind, string> = { subsidiary: 'Subsidiary of the group', mining_site: 'Mining site', external: 'External customer' };
 
-/** Where the customer sheet is kept (D-16 default): read in Keystone, or a prospect created in Modulus. */
+/**
+ * Where a customer sheet came from. Modulus is the customer register of the group (answer D-16 of 30 Nov 2026: « Modulus doit
+ * être notre CRM »): `modulus` = created in Modulus, `keystone` = taken over from Keystone's client list once (transition,
+ * docs/spec/07-crm.md § 5). Either way the sheet is kept in Modulus.
+ */
 export const CUSTOMER_SOURCES = ['keystone', 'modulus'] as const;
 export type CustomerSource = (typeof CUSTOMER_SOURCES)[number];
+export const CUSTOMER_SOURCE_LABEL: Record<CustomerSource, string> = { keystone: 'Taken over from Keystone', modulus: 'Created in Modulus' };
+
+/** Commercial status (D-16): a prospect becomes a client at its first order (recorded in the same transaction). */
+export const CUSTOMER_STATUSES = ['prospect', 'client'] as const;
+export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
+export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = { prospect: 'Prospect', client: 'Client' };
+
+/** Market segment of a customer (what it does with the equipment). */
+export const CUSTOMER_SEGMENTS = ['open_pit', 'underground', 'quarry', 'construction', 'explosives', 'other'] as const;
+export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
+export const CUSTOMER_SEGMENT_LABEL: Record<CustomerSegment, string> = {
+  open_pit: 'Open-pit mining', underground: 'Underground mining', quarry: 'Quarrying', construction: 'Civil works and tunnels', explosives: 'Explosives production',
+  other: 'Other',
+};
+
+/** Kind of a customer's site. */
+export const SITE_KINDS = ['open_pit_mine', 'underground_mine', 'quarry', 'plant', 'depot', 'office'] as const;
+export type SiteKind = (typeof SITE_KINDS)[number];
+export const SITE_KIND_LABEL: Record<SiteKind, string> = {
+  open_pit_mine: 'Open-pit mine', underground_mine: 'Underground mine', quarry: 'Quarry', plant: 'Plant', depot: 'Depot', office: 'Office',
+};
+
+/** Role of a contact in the customer's buying decision (professional data only). */
+export const CONTACT_ROLES = ['decision_maker', 'technical', 'purchasing', 'operations', 'hse', 'other'] as const;
+export type ContactRole = (typeof CONTACT_ROLES)[number];
+export const CONTACT_ROLE_LABEL: Record<ContactRole, string> = {
+  decision_maker: 'Decision maker', technical: 'Technical', purchasing: 'Purchasing', operations: 'Operations', hse: 'Safety (HSE)', other: 'Other',
+};
+
+/** Kind of an entry of the activity log (append-only). */
+export const ACTIVITY_KINDS = ['call', 'meeting', 'visit', 'email', 'note'] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = { call: 'Call', meeting: 'Meeting', visit: 'Site visit', email: 'E-mail', note: 'Written note' };
 
 /** Sale cases (answer D-3). */
 export const SALE_CASES = [1, 2, 3] as const;
@@ -164,8 +201,14 @@ export const FORMATS = {
   dealRef: /^AF-[0-9]{4}-[0-9]{4}$/,
   quoteRef: /^DC-[0-9]{4}-[0-9]{4}$/,
   soldRef: /^CV-[0-9]{4}-[0-9]{4}$/,
-  capexNeed: /^CPX-[0-9]{4}-[0-9]{3}\/B[0-9]{2}$/,
+  /** A CAPEX machine need of Arche: CPX-SSS-YYYY-NN/BNN (Arche's code, subsidiary first) or the older CPX-YYYY-NNN/BNN. */
+  capexNeed: /^CPX-([A-Z]{3}-[0-9]{4}-[0-9]{2}|[0-9]{4}-[0-9]{3})\/B[0-9]{2}$/,
   customerCode: /^[A-Z0-9][A-Z0-9-]{1,23}$/,
+  code3: /^[A-Z]{3}$/,
+  siteCode: /^[A-Z0-9][A-Z0-9-]{1,23}$/,
+  vat: /^[A-Z]{2}[A-Z0-9]{2,14}$/,
+  email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
+  phone: /^\+?[0-9][0-9 ().-]{5,23}$/,
   country: /^[A-Z]{2}$/,
   characteristicKey: /^[a-z][a-z0-9_]{1,31}$/,
   keystoneProject: /^[A-Z0-9][A-Z0-9-]{1,31}$/,

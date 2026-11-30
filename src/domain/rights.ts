@@ -17,15 +17,18 @@ export type Right =
   | 'knowhow' // notes and "to avoid" marks (engineering)
   | 'feedback' // the project's return (Keystone's portfolio management, until view K-2 exists)
   | 'settings' // lead times and thresholds (D-11, D-12)
-  | 'journal';
+  | 'journal'
+  | 'customers' // the customer register: create and edit customers, sites, contacts; log an activity (docs/spec/07 § 4)
+  | 'archive_customers' // archive or restore a customer (with a reason)
+  | 'see_contacts'; // the professional contacts and the activity log of the customers
 
 const RIGHTS: Record<RoleKey, readonly Right[]> = {
-  sales_director: ['deal', 'see_costs', 'all_deals', 'validate_prices', 'quote_request', 'settings', 'journal'],
-  general_management: ['see_costs', 'all_deals', 'validate_prices', 'validate_discount'],
+  sales_director: ['deal', 'see_costs', 'all_deals', 'validate_prices', 'quote_request', 'settings', 'journal', 'customers', 'archive_customers', 'see_contacts'],
+  general_management: ['see_costs', 'all_deals', 'validate_prices', 'validate_discount', 'see_contacts'],
   portfolio_management: ['see_costs', 'feedback'],
-  estimator: ['see_costs', 'budget', 'estimate', 'quote_request'],
+  estimator: ['see_costs', 'budget', 'estimate', 'quote_request', 'see_contacts'],
   engineering: ['catalogue', 'qualify', 'questionnaires', 'knowhow'],
-  sales: ['deal', 'quote_request'],
+  sales: ['deal', 'quote_request', 'customers', 'see_contacts'],
   admin: ['settings', 'journal'],
   reader: [],
 };
@@ -38,6 +41,9 @@ export const canSeeCosts = (roles: readonly RoleKey[]) => can(roles, 'see_costs'
 
 /** The prices of a deal (U-2): its team and the directions; others see the list without the prices. */
 export const canSeeDealPrices = (roles: readonly RoleKey[], inTeam: boolean) => inTeam || can(roles, 'all_deals');
+
+/** The customers' contacts and activity log (docs/spec/07 § 4): the sales team, the estimators and the directions. */
+export const canSeeContacts = (roles: readonly RoleKey[]) => can(roles, 'see_contacts');
 
 /** Refusal message of a missing right (EN source string). */
 export const FORBIDDEN = 'You do not have the right to do this';

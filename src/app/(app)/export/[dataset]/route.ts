@@ -1,4 +1,4 @@
-// GET /export/<dataset> — CSV exports: deals (prices only for their team and the directions, U-2; no cost) and the know-how map.
+// GET /export/<dataset> — CSV exports: the customer register (no contact), deals (prices only for their team and the directions, U-2; no cost) and the know-how map.
 // Read with the viewer's rights; the export is journalled. Never cached.
 import { toCsv } from '@/domain/csv';
 import { businessToday } from '@/server/clock';
@@ -21,6 +21,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ dataset: s
         const a = dealAccess(w, viewer, d.id).prices ? w.dealAmount(d.id) : null;
         return [d.ref, d.saleCase, w.customerBy.get(d.customerId)?.name, d.intermediaryId ? w.customerBy.get(d.intermediaryId)?.name : null, d.capexNeed, d.state, d.ownerName, d.probability, a, a != null ? Math.round((a * d.probability) / 100) : null, d.lossReason];
       });
+      break;
+    case 'customers':
+      // The register without contacts (professional data stay on the sheet, docs/spec/07 § 2).
+      header = ['code', 'name', 'kind', 'segment', 'status', 'country', 'city', 'account_manager', 'code3', 'subsidiary_code', 'sites', 'archived'];
+      rows = [...w.rows.customerRows].sort((a, b) => a.code.localeCompare(b.code)).map((c) => [
+        c.code, c.name, c.kind, c.segment, c.status, c.country, c.city, c.ownerName, c.code3, c.subsidiaryCode,
+        (w.sitesOf.get(c.id) ?? []).filter((x) => !x.archivedAt).map((x) => x.name).join(' | '), c.archivedAt ? 'yes' : 'no',
+      ]);
       break;
     case 'knowhow':
       header = ['machine', 'option', 'label', 'level', 'quoted', 'sold', 'delivered'];

@@ -6,8 +6,9 @@
   2 = le site minier achète, la filiale sert d'intermédiaire (filiale intermédiaire portée par l'affaire) ; 3 = client direct
   du groupe. Seul le cas 1 passe par Arche ; dans les cas 2 et 3, le client n'a accès à aucun outil du groupe (D-17).
 
-- Numéro `AF-AAAA-NNNN`, client (D-3), site de livraison, chargé d'affaires, équipe, origine : demande d'un client
-  externe, **besoin machine d'un CAPEX d'Arche** (référence du besoin `CPX-…/B01`), appel d'offres, renouvellement.
+- Numéro `AF-AAAA-NNNN`, client du registre (D-16 : `docs/spec/07-crm.md` ; un prospect saisi à l'ouverture y entre), site
+  de livraison (un site du client, ou saisi), chargé d'affaires, équipe, origine : demande d'un client
+  externe, **besoin machine d'un CAPEX d'Arche** (référence du besoin à la forme d'Arche, `CPX-APM-2026-01/B01`), appel d'offres, renouvellement.
 - Besoin exprimé (texte saisi, affiché tel quel), date souhaitée, budget du client s'il est connu.
 - Statut : `ouverte` → `en_chiffrage` → `offre_remise` → `gagnee` | `perdue` (motif obligatoire : prix, délai, technique,
   concurrent, projet abandonné, autre) | `abandonnee`.

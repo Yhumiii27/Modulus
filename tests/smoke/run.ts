@@ -1,5 +1,5 @@
 // Smoke test of a running Modulus (production build, demo data set): health, every screen for the sales director, the sheets
-// and their tabs, what an account manager and a reader may see (no cost, the prices of their team's deals only), the printable
+// and their tabs, the customer register, what an account manager and a reader may see (no cost, the prices of their team's deals only), the printable
 // offer and questionnaire, the CSV exports, the security headers, the common shell of Norma and the French rendering.
 //   MODULUS_SMOKE_URL=http://127.0.0.1:3810 npx tsx tests/smoke/run.ts
 const BASE = (process.env.MODULUS_SMOKE_URL || 'http://127.0.0.1:3810').replace(/\/+$/, '');
@@ -58,6 +58,18 @@ async function main(): Promise<void> {
     const r = await get(`/catalogue/EMP-200${tab}`, 'estimator');
     check(r.status === 200 && r.body.includes('EMP-200'), `the machine sheet ${tab || '(overview)'} opens`);
   }
+  // The customer register (D-16, docs/spec/07): list, sheet and tabs; contacts and activity log for the sales team only.
+  check((await get('/customers', 'sales_director')).body.includes('Atlas Process Maroc'), 'the customer register opens');
+  check((await get('/customers?filter=prospect', 'sales')).body.includes('Nordhaven Mining'), 'the prospects are listed');
+  for (const tab of ['', '?tab=deals', '?tab=contacts', '?tab=activity', '?tab=journal']) {
+    const r = await get(`/customers/BOR${tab}`, 'sales');
+    check(r.status === 200 && r.body.includes('Borélia Explosifs'), `the customer sheet ${tab || '(overview)'} opens`);
+  }
+  check((await get('/customers/BOR?tab=contacts', 'sales')).body.includes('me.gagnon@borelia.example'), 'an account manager sees the professional contacts');
+  check(!(await get('/customers/BOR?tab=contacts', 'reader')).body.includes('me.gagnon@borelia.example'), 'a reader does not see the contacts');
+  check((await get('/customers/NOWHERE', 'sales')).status === 404, 'an unknown customer is not found');
+  const customersCsv = await get('/export/customers', 'sales_director');
+  check(customersCsv.status === 200 && customersCsv.body.includes('subsidiary_code') && !customersCsv.body.includes('@'), 'the register exports as CSV, without contacts');
   check((await get('/quotes/DC-2026-0020', 'sales_director')).body.includes('Demande incomplète'), 'an incomplete request lists its missing answers');
   check((await get('/sold/CV-2025-0002?tab=feedback', 'estimator')).body.includes('REX-DEMO-031'), 'the project return shows its REX');
   check((await get('/configurator?machine=EMP-400', 'sales')).body.includes('obligatoire si'), 'the configurator imposes a mandatory option and cites the rule');
