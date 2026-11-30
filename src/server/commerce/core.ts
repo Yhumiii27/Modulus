@@ -7,6 +7,7 @@ import { statusAfterOrder } from '@/domain/crm';
 import type { CustomerStatus } from '@/domain/vocab';
 import { priceConfiguration, priceLine, type FrozenConfiguration } from '@/domain/offer';
 import { reviewCleared, reviewOf } from '@/domain/review';
+import { shipmentRequestOf } from '@/domain/spare-parts';
 import { writeAudit } from '@/server/db/helpers';
 import { customers, deals, offers, outbox, soldConfigurations } from '@/server/db/schema';
 import type { Tx } from '@/server/db/types';
@@ -58,22 +59,48 @@ export async function sendOffer(t: Tx, w: ModulusWorld, offer: OfferRow, a: Acto
   return content;
 }
 
-/** Records the order: sold configuration v1 = frozen copy of the offer retained; the offer accepted, the others declined, the deal won. */
-export async function recordOrder(t: Tx, w: ModulusWorld, offer: OfferRow, a: Actor, o: { orderedOn: string; customerOrderRef: string; keystoneProject: string | null }) {
+/**
+ * Records the order: sold configuration v1 = frozen copy of the offer retained; the offer accepted, the others declined, the deal
+ * won. An order of spare parts (DMO-1) carries the project number of the chrono (entered until Keystone reserves it, DK-3) and the
+ * date the parts are needed, never a Keystone project; it queues, in the same transaction, the creation of its shipment request
+ * in Vector (outbox, sent by the job `vector-outbox` according to MODULUS_VECTOR).
+ */
+export async function recordOrder(t: Tx, w: ModulusWorld, offer: OfferRow, a: Actor, o: {
+  orderedOn: string; customerOrderRef: string; keystoneProject: string | null; chronoNumber?: string | null; neededOn?: string | null;
+}) {
   if (offer.state !== 'sent' || !offer.content) throw new Refusal('Only a sent offer can be ordered');
   const deal = w.dealBy.get(offer.dealId)!;
   if (deal.state !== 'offer_sent' && deal.state !== 'quoting') throw new Refusal('The deal is closed');
   if (w.soldVersions.size && [...w.soldVersions.values()].some((v) => v[0].dealId === deal.id)) throw new Refusal('This deal is already ordered');
+  const spare = deal.kind === 'spare_parts';
+  if (spare) {
+    if (o.keystoneProject) throw new Refusal('Spare parts have no Keystone project: give the project number of the chrono');
+    if (!o.chronoNumber) throw new Refusal('An order of spare parts needs the project number of the chrono');
+    if (o.neededOn && o.neededOn < o.orderedOn) throw new Refusal('The parts cannot be needed before the order');
+  } else if (o.chronoNumber || o.neededOn) throw new Refusal('Only an order of spare parts carries a chrono number and a date of need');
   const ref = await nextRef(t, 'CV', o.orderedOn);
   const [sold] = await t.insert(soldConfigurations).values({
     ref, version: 1, dealId: deal.id, offerId: offer.id, orderedOn: o.orderedOn, customerOrderRef: o.customerOrderRef, content: offer.content,
-    totalSaleKeur: offer.totalSaleKeur!, totalBudgetKeur: offer.totalBudgetKeur ?? 0, leadWeeks: offer.leadWeeks!, keystoneProject: o.keystoneProject, createdByName: a.name,
+    totalSaleKeur: offer.totalSaleKeur!, totalBudgetKeur: offer.totalBudgetKeur ?? 0, leadWeeks: offer.leadWeeks!, keystoneProject: spare ? null : o.keystoneProject, createdByName: a.name,
+    chronoNumber: spare ? o.chronoNumber! : null, neededOn: spare ? o.neededOn ?? null : null,
   }).returning({ id: soldConfigurations.id });
   await t.update(offers).set({ state: 'accepted', updatedAt: new Date() }).where(eq(offers.id, offer.id));
   const others = (w.offersOf.get(deal.id) ?? []).filter((x) => x.id !== offer.id && x.state === 'sent').map((x) => x.id);
   if (others.length) await t.update(offers).set({ state: 'declined', updatedAt: new Date() }).where(and(inArray(offers.id, others), eq(offers.state, 'sent')));
   await t.update(deals).set({ state: 'won', probability: 100, updatedAt: new Date() }).where(eq(deals.id, deal.id));
   await audit(t, a, { objectRef: deal.ref, change: `order recorded: ${ref} v1 from offer ${offer.letter}`, area: 'Deals', entityType: 'sold_configuration', entityId: sold.id });
+  if (spare) {
+    const customer = w.customerBy.get(deal.customerId)!;
+    const site = deal.customerSiteId ? w.siteBy.get(deal.customerSiteId) : undefined;
+    const payload = shipmentRequestOf({
+      soldRef: ref, dealRef: deal.ref, offerLetter: offer.letter, customerOrderRef: o.customerOrderRef, orderedOn: o.orderedOn, neededOn: o.neededOn ?? null, chronoNumber: o.chronoNumber!,
+      customer: { code: customer.code, name: customer.name },
+      site: site ? { code: site.code, name: site.name, country: site.country, city: site.city } : { code: null, name: deal.deliverySite, country: customer.country, city: null },
+      parts: offer.content.parts ?? [],
+    });
+    await t.insert(outbox).values({ target: 'vector', kind: 'shipment_request', objectRef: ref, payload: payload as unknown as Record<string, unknown> });
+    await audit(t, a, { objectRef: deal.ref, change: `shipment request queued for Vector (${ref}, ${o.chronoNumber})`, area: 'Connectors', entityType: 'sold_configuration', entityId: sold.id });
+  }
   // The first order makes a prospect a client (docs/spec/07 § 1), in the same transaction.
   const customer = w.customerBy.get(deal.customerId);
   const status = customer ? statusAfterOrder(customer.status as CustomerStatus) : null;
@@ -92,6 +119,7 @@ export async function recordOrder(t: Tx, w: ModulusWorld, offer: OfferRow, a: Ac
 export async function amend(t: Tx, w: ModulusWorld, ref: string, a: Actor, o: { line: number; add: string[]; remove: string[]; reason: string; on: string }) {
   const versions = w.soldVersions.get(ref);
   if (!versions?.length) throw new Refusal('Sold configuration not found');
+  if (w.dealBy.get(versions[0].dealId)?.kind === 'spare_parts') throw new Refusal('An order of spare parts has no amendment: open a new deal');
   const cur = versions[versions.length - 1];
   const line = cur.content.lines.find((l) => l.number === o.line);
   if (!line) throw new Refusal('Unknown line');

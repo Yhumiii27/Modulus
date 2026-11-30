@@ -17,5 +17,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
   { tool: 'Arche', object: 'arche.pub_besoins_machines, POST /api/v1/quote-requests', nature: 'read', how: 'Machine needs of the CAPEX, quotation requests of case 1', state: 'waiting', request: 'A-1, A-2' },
   { tool: 'Codex', object: 'POST /api/documents', nature: 'write', how: 'PDF of the sent offers (outbox)', state: 'simulated', request: 'Codex' },
   { tool: 'Matrix', object: 'modulus.pub_catalogue_machines, pub_catalogue_options, pub_cotations, pub_budgets_configurations, pub_configurations_vendues', nature: 'read', how: 'Publications defined by Matrix from the reference queries', state: 'waiting', request: 'M-2' },
+  { tool: 'Vector', object: 'POST /api/v1/shipment-requests', nature: 'write', how: 'Shipment request of an order of spare parts (outbox, MODULUS_VECTOR)', state: 'waiting', request: 'DMO-1, DV-1' },
+  { tool: 'Matrix', object: 'modulus.pub_commandes_pieces', nature: 'read', how: 'The orders of spare parts read by Vector (no price)', state: 'waiting', request: 'DMO-1, M-4' },
   { tool: 'Matrix', object: 'modulus.pub_clients', nature: 'read', how: 'The customer register published to Keystone and the other tools (D-16)', state: 'waiting', request: 'M-3' },
 ];

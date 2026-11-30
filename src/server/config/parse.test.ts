@@ -88,6 +88,22 @@ describe('parseConfig', () => {
     expect(vars(parse({ NODE_ENV: 'production', MODULUS_AUTH: 'demo', MODULUS_MAIL_TRANSPORT: 'file', MODULUS_MAIL_DIR: 'm' }).warnings)).toContain('MODULUS_MAIL_TRANSPORT');
   });
 
+  it('the connector to Vector (DMO-1): off by default; api needs the address and a proof; tokens are secrets', () => {
+    expect(parse({}).config.vector).toEqual({ mode: 'off', url: null, token: null, secret: null });
+    expect(parse({ MODULUS_VECTOR: 'simulation' }).config.vector.mode).toBe('simulation');
+    expect(vars(parse({ MODULUS_VECTOR: 'live' }).errors)).toEqual(['MODULUS_VECTOR']);
+    const missing = parse({ MODULUS_VECTOR: 'api' });
+    expect(vars(missing.errors)).toEqual(['VECTOR_API_URL', 'VECTOR_API_TOKEN']);
+    expect(missing.config.vector.mode).toBe('off');
+    expect(vars(parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://vector.example', VECTOR_API_TOKEN: 'short' }).errors)).toEqual(['VECTOR_API_TOKEN']);
+    const token = 't'.repeat(40);
+    const ok = parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://vector.example/', VECTOR_API_TOKEN: token });
+    expect(ok.errors).toEqual([]);
+    expect(ok.config.vector).toEqual({ mode: 'api', url: 'https://vector.example', token, secret: null });
+    expect(ok.config.secrets).toContain(token);
+    expect(vars(parse({ NODE_ENV: 'production', MODULUS_AUTH: 'demo', MODULUS_VECTOR: 'simulation' }).warnings)).toContain('MODULUS_VECTOR');
+  });
+
   it('redactUrl hides the password; every variable is known', () => {
     expect(redactUrl(DB)).toBe('postgres://modulus_app:***@db:5432/atrium');
     expect(redactUrl('nope')).toBe('[invalid URL]');

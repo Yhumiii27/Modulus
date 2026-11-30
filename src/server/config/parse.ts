@@ -30,6 +30,10 @@ export const MAIL_TRANSPORTS = ['none', 'file'] as const;
 export type MailTransport = (typeof MAIL_TRANSPORTS)[number];
 export const DEFAULT_MAIL_FROM = 'modulus@groupe.example';
 
+/** The connector to Vector (DMO-1): off (default, the messages wait), simulation (recorded as if sent, nothing leaves), api. */
+export const VECTOR_MODES = ['off', 'simulation', 'api'] as const;
+export type VectorMode = (typeof VECTOR_MODES)[number];
+
 /** The PostgreSQL database (Modulus runs on PostgreSQL only), through a node-postgres pool, migrated and seeded by `npm run db:migrate`. */
 export interface DatabaseConfig {
   url: string;
@@ -58,6 +62,12 @@ export interface ModulusConfig {
    * `Mail.Send` or SMTP) is to be chosen with the IT department and is not built yet.
    */
   mail: { transport: MailTransport; dir: string | null; from: string };
+  /**
+   * The creation of Vector's shipment requests at the order of a spare-parts deal (DMO-1). `mode` off: the messages wait in the
+   * outbox; simulation: each is recorded as sent with a reference SIM-…, nothing leaves the server; api: POST
+   * <url>/api/v1/shipment-requests with the bearer `token` and / or the HMAC `secret` (X-Modulus-Timestamp, X-Modulus-Signature).
+   */
+  vector: { mode: VectorMode; url: string | null; token: string | null; secret: string | null };
   /** Secret values present in the environment: the logger masks them wherever they appear. */
   secrets: string[];
 }
@@ -140,13 +150,17 @@ const VARS = {
     .optional(),
   MODULUS_MAIL_DIR: z.string().optional(),
   MODULUS_MAIL_FROM: z.string().email('must be an e-mail address').optional(),
+  MODULUS_VECTOR: z.enum(VECTOR_MODES, { message: 'must be "off", "simulation" or "api"' }).optional(),
+  VECTOR_API_URL: httpUrl.optional(),
+  VECTOR_API_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
+  VECTOR_API_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
 } as const;
 
 export type ConfigVariable = keyof typeof VARS;
 /** Every variable the configuration reads (the cache key of src/server/config/index.ts). */
 export const CONFIG_VARIABLES = Object.keys(VARS) as ConfigVariable[];
 /** Variables whose value is a secret (masked in logs, never echoed in messages). */
-const SECRET_VARIABLES: ConfigVariable[] = ['MODULUS_SESSION_SECRET', 'MATRIX_TOKEN', 'ENTRA_CLIENT_SECRET'];
+const SECRET_VARIABLES: ConfigVariable[] = ['MODULUS_SESSION_SECRET', 'MATRIX_TOKEN', 'ENTRA_CLIENT_SECRET', 'VECTOR_API_TOKEN', 'VECTOR_API_SECRET'];
 
 type Values = { [K in ConfigVariable]: z.output<(typeof VARS)[K]> };
 
@@ -230,6 +244,16 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
     warnings.push({ variable: 'MODULUS_MAIL_TRANSPORT', message: 'is "file" in production: the messages (RFQs, notices) are written to a folder, not sent' });
   if (production && v.MODULUS_CLOCK?.kind === 'fixed')
     warnings.push({ variable: 'MODULUS_CLOCK', message: 'pins the business date in production: lateness, due dates and dated writes ignore the real date' });
+  // The connector to Vector (DMO-1): api needs Vector's address and at least one proof (bearer token or signature secret).
+  let vectorMode: VectorMode = v.MODULUS_VECTOR ?? 'off';
+  if (vectorMode === 'api') {
+    if (!v.VECTOR_API_URL && !errors.some((e) => e.variable === 'VECTOR_API_URL')) errors.push({ variable: 'VECTOR_API_URL', message: 'is required with MODULUS_VECTOR=api' });
+    if (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET && !errors.some((e) => e.variable === 'VECTOR_API_TOKEN' || e.variable === 'VECTOR_API_SECRET'))
+      errors.push({ variable: 'VECTOR_API_TOKEN', message: 'or VECTOR_API_SECRET is required with MODULUS_VECTOR=api' });
+    if (!v.VECTOR_API_URL || (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET)) vectorMode = 'off';
+  }
+  if (production && vectorMode === 'simulation')
+    warnings.push({ variable: 'MODULUS_VECTOR', message: 'is "simulation" in production: the shipment requests are recorded as sent but Vector receives nothing' });
   const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL)].filter((s): s is string => !!s && s.length >= 4);
 
   return {
@@ -250,6 +274,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
         dir: v.MODULUS_MAIL_DIR ? path.resolve(opts.cwd, v.MODULUS_MAIL_DIR) : null,
         from: v.MODULUS_MAIL_FROM ?? DEFAULT_MAIL_FROM,
       },
+      vector: { mode: vectorMode, url: v.VECTOR_API_URL ?? null, token: v.VECTOR_API_TOKEN ?? null, secret: v.VECTOR_API_SECRET ?? null },
       seed: v.MODULUS_SEED ?? 'demo',
       seedExplicit: v.MODULUS_SEED != null,
       clock: v.MODULUS_CLOCK ?? null,

@@ -35,6 +35,37 @@ autorise la session à modifier ce dépôt) qu'après son « validé ». Les dem
   - **Sans elle** : Keystone garde sa propre liste de clients, saisie deux fois et divergente de celle de Modulus ; la reprise
     des clients existants se fait à la main.
 
+- **M-4** (DMO-1 de Vector, pièces de rechange ; à présenter au propriétaire avant envoi) :
+  - **Demande** : (1) appliquer la publication `modulus.pub_commandes_pieces` d'après la requête de référence
+    `PUB_COMMANDES_PIECES` de `src/server/publications/definitions.ts` (21 colonnes, une ligne par article d'une commande de
+    pièces de rechange, **sans prix, coût, marge ni remise**) ; (2) lien `vector_app` → `modulus.pub_commandes_pieces`, nature
+    `lecture` ; (3) la publication `modulus.pub_configurations_vendues` a désormais un filtre `WHERE d.kind = 'machines'` (même
+    liste de colonnes) : la reprendre d'après la requête de référence.
+  - **Pourquoi** : Vector rapproche ses demandes d'expédition de pièces de rechange des commandes faites dans Modulus (D-3 de
+    Vector) et contrôle l'affaire, l'offre et le numéro de projet.
+  - **Sans elle** : Vector ne contrôle l'affaire et l'offre que par leur forme ; une commande de pièces resterait visible de
+    Keystone comme une configuration vendue (sans le filtre).
+
+## Vector
+
+- **DV-1** (DMO-1 ; à présenter au propriétaire avant envoi dans le `REQUESTS.md` de Vector) :
+  - **Demande** : un point d'entrée `POST /api/v1/shipment-requests` (clé d'un client d'API de Vector en `Authorization:
+    Bearer`, et / ou signature `X-Modulus-Timestamp` + `X-Modulus-Signature: v1=<hex HMAC-SHA256(secret, "<horodatage>." +
+    corps)>`, convention de la suite) qui crée une demande d'expédition d'origine `spare_part` en brouillon (ou soumise, au
+    choix de Vector) avec les contrôles de Vector (`requestOriginCheck`), et qui **rejoue** : même `sourceRef` (ou même en-tête
+    `Idempotency-Key`) → la demande déjà créée. Réponse `201 { "ref": "<réf. de la demande>" }` (`200` au rejeu) ; un refus
+    `4xx` avec un code (`chrono_number_taken`, `invalid_site`…). Corps envoyé par Modulus (`ShipmentRequestPayload`,
+    `src/domain/spare-parts.ts`) : `sourceRef` (`modulus:CV-AAAA-NNNN`), `origin` (`spare_part`), `title`, `modulusDeal`
+    (`AF-AAAA-NNNN`), `modulusOffer` (lettre), `orderRef` (n° de commande du client), `chronoNumber` (`ABC-123`), `customer`
+    (`code`, `name`), `to` (`siteCode`, `name`, `country`, `city`), `orderedOn`, `neededOn`, `description` (une ligne par
+    article) et `items` (`line`, `article`, `designation`, `quantity`, `unit`). **Jamais de prix** : la valeur déclarée en douane
+    reste à Vector (question DMO-1-b). Le site de départ, les dates de mise à disposition et le colisage sont complétés dans
+    Vector.
+  - **Pourquoi** : DMO-1 § 3 ; Modulus a construit la file d'envoi (`src/server/integrations/vector/outbox.ts`, tâche
+    `vector-outbox`, `MODULUS_VECTOR` off | simulation | api) et attend ce point d'entrée.
+  - **Sans elle** : `MODULUS_VECTOR` reste à `off` ou `simulation` ; la demande d'expédition d'une commande de pièces se saisit
+    à la main dans Vector (affaire, offre et numéro contrôlés par leur forme seulement), en s'aidant de `modulus.pub_commandes_pieces`.
+
 ## Keystone
 
 - **K-1** : une vue des prix d'achat des articles (dernier prix, date, fournisseur) et des taux horaires, pour le budget

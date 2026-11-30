@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, date, doublePrecision, index, integer, jsonb, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { FrozenConfiguration } from '@/domain/offer';
 import {
-  ACTIVITY_KINDS, ANSWER_TYPES, CONTACT_ROLES, CUSTOMER_KINDS, CUSTOMER_SEGMENTS, CUSTOMER_SOURCES, CUSTOMER_STATUSES, SITE_KINDS, DEAL_ORIGINS, DEAL_STATES, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FEEDBACK_STAGES, KNOWHOW_LEVELS,
+  ACTIVITY_KINDS, ANSWER_TYPES, DEAL_KINDS, CONTACT_ROLES, CUSTOMER_KINDS, CUSTOMER_SEGMENTS, CUSTOMER_SOURCES, CUSTOMER_STATUSES, SITE_KINDS, DEAL_ORIGINS, DEAL_STATES, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FEEDBACK_STAGES, KNOWHOW_LEVELS,
   KNOWHOW_NOTE_KINDS, LOSS_REASONS, OFFER_STATES, OPTION_CATEGORIES, PG_FORMATS, QUESTION_THEMES, QUOTE_ORIGINS, QUOTE_STATES, REVIEW_DECISIONS, REVIEW_LEVELS,
   TEAM_ROLES, UNITS, VERSION_STATES,
 } from '@/domain/vocab';
@@ -133,7 +133,11 @@ export const deals = modulus.table('deals', {
   ...timestamps,
   /** The customer's site of delivery when it is registered (docs/spec/07 § 1); deliverySite keeps the text shown. */
   customerSiteId: uuid('customer_site_id').references(() => customerSites.id),
+  /** What the deal sells (DMO-1): machines (configuration lines) or spare parts (part lines). */
+  kind: text('kind').notNull().default('machines'),
 }, (t) => [
+  check('deals_kind_check', inList(t.kind, DEAL_KINDS)),
+  check('deals_kind_case_check', sql`${t.kind} = 'machines' or ${t.saleCase} <> 1`),
   check('deals_ref_check', matches(t.ref, PG_FORMATS.dealRef)),
   check('deals_case_check', sql`${t.saleCase} in (1, 2, 3)`),
   check('deals_case_shape_check', sql`(${t.saleCase} = 2) = (${t.intermediaryId} is not null) and (${t.saleCase} = 1 or ${t.capexNeed} is null)`),
@@ -201,6 +205,31 @@ export const dealLineOptions = modulus.table('deal_line_options', {
   lineId: uuid('line_id').notNull().references(() => dealLines.id, { onDelete: 'cascade' }),
   optionId: uuid('option_id').notNull().references(() => options.id),
 }, (t) => [primaryKey({ columns: [t.lineId, t.optionId] })]);
+
+/**
+ * A part line of a spare-parts deal (DMO-1): an article ART-… of Keystone's reference, its designation, a quantity, the unit sale
+ * price entered by the account manager (sale price only: the budget of a part is computed from the last purchase price, never
+ * stored) and the lead time. Changed only while the deal is active; frozen into the offer when it is sent.
+ */
+export const dealParts = modulus.table('deal_parts', {
+  id: id(),
+  dealId: uuid('deal_id').notNull().references(() => deals.id),
+  number: integer('number').notNull(),
+  article: text('article').notNull(),
+  designation: text('designation').notNull(),
+  quantity: doublePrecision('quantity').notNull(),
+  unit: text('unit').notNull().default('u'),
+  unitSaleKeur: doublePrecision('unit_sale_keur'),
+  leadWeeks: integer('lead_weeks').notNull().default(0),
+  ...timestamps,
+}, (t) => [
+  uniqueIndex('deal_parts_number_idx').on(t.dealId, t.number),
+  check('deal_parts_article_check', matches(t.article, PG_FORMATS.article)),
+  check('deal_parts_designation_check', notBlank(t.designation)),
+  check('deal_parts_values_check', sql`${t.number} between 1 and 999 and ${t.quantity} > 0 and ${t.quantity} <= 100000 and ${t.leadWeeks} between 0 and 104`),
+  check('deal_parts_unit_check', inList(t.unit, UNITS)),
+  check('deal_parts_sale_check', sql`${t.unitSaleKeur} is null or ${t.unitSaleKeur} > 0`),
+]);
 
 /**
  * An offer A, B… of a deal. A draft is computed from the deal's lines; sent, it is frozen (trigger): content, totals, discount,
@@ -279,12 +308,17 @@ export const soldConfigurations = modulus.table('sold_configurations', {
   keystoneProject: text('keystone_project'),
   createdByName: text('created_by_name').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Spare parts (DMO-1): the project number of the chrono, entered at the order until Keystone reserves it (DK-3), and the date the customer needs the parts. */
+  chronoNumber: text('chrono_number'),
+  neededOn: date('needed_on'),
 }, (t) => [
   uniqueIndex('sold_configurations_version_idx').on(t.ref, t.version),
   check('sold_configurations_ref_check', matches(t.ref, PG_FORMATS.soldRef)),
   check('sold_configurations_version_check', sql`${t.version} between 1 and 99 and (${t.version} = 1) = (${t.amendmentReason} is null)`),
   check('sold_configurations_text_check', sql`btrim(${t.customerOrderRef}) <> '' and (${t.amendmentReason} is null or btrim(${t.amendmentReason}) <> '')`),
   check('sold_configurations_totals_check', sql`${t.totalSaleKeur} > 0 and ${t.totalBudgetKeur} >= 0 and ${t.leadWeeks} between 1 and 520`),
+  check('sold_configurations_chrono_check', sql`(${t.chronoNumber} is null or (${t.chronoNumber} ~ '${sql.raw(PG_FORMATS.chronoNumber)}' and ${t.keystoneProject} is null))
+    and (${t.neededOn} is null or ${t.neededOn} >= ${t.orderedOn})`),
   check('sold_configurations_project_check', sql`${t.keystoneProject} is null or ${t.keystoneProject} ~ '${sql.raw(PG_FORMATS.keystoneProject)}'`),
 ]);
 
@@ -487,7 +521,13 @@ export const knowhowNotes = modulus.table('knowhow_notes', {
   check('knowhow_notes_text_check', sql`btrim(${t.body}) <> '' and btrim(${t.authorName}) <> ''`),
 ]);
 
-/** Messages to other tools (Codex deposit): simulated until the connectors are validated (docs/spec/05). */
+/**
+ * Messages to other tools: the PDF deposit to Codex (simulated until the connector is validated) and, since DMO-1, the creation of
+ * a shipment request in Vector at the order of a spare-parts deal (MODULUS_VECTOR off | simulation | api). The payload is what is
+ * sent, fixed when the message is queued. A message waits (pending, `next_try_at`), is sent once (`sent`, the reference returned
+ * and how: simulation or api), or is refused by the receiver (`refused`, a 4xx: kept visible with its answer until someone
+ * queues it again); `attempts` and `last_error` keep the trace of the spaced retries.
+ */
 export const outbox = modulus.table('outbox', {
   id: id(),
   target: text('target').notNull(),
@@ -498,11 +538,20 @@ export const outbox = modulus.table('outbox', {
   resultRef: text('result_ref'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   sentAt: timestamp('sent_at', { withTimezone: true }),
+  attempts: integer('attempts').notNull().default(0),
+  nextTryAt: timestamp('next_try_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  sentVia: text('sent_via'),
 }, (t) => [
-  check('outbox_target_check', sql`${t.target} in ('codex')`),
-  check('outbox_kind_check', sql`${t.kind} in ('offer_pdf', 'questionnaire_pdf')`),
-  check('outbox_state_check', sql`${t.state} in ('pending', 'sent', 'failed')`),
+  index('outbox_pending_idx').on(t.target, t.state),
+  check('outbox_target_check', sql`${t.target} in ('codex', 'vector')`),
+  check('outbox_kind_check', sql`(${t.target} = 'codex' and ${t.kind} in ('offer_pdf', 'questionnaire_pdf')) or (${t.target} = 'vector' and ${t.kind} = 'shipment_request')`),
+  check('outbox_state_check', sql`${t.state} in ('pending', 'sent', 'failed', 'refused')`),
   check('outbox_sent_check', sql`(${t.state} = 'sent') = (${t.sentAt} is not null)`),
   check('outbox_ref_check', notBlank(t.objectRef)),
+  check('outbox_attempts_check', sql`${t.attempts} >= 0 and (${t.state} <> 'refused' or (${t.attempts} > 0 and ${t.lastError} is not null))`),
+  check('outbox_error_check', sql`${t.lastError} is null or btrim(${t.lastError}) <> ''`),
+  check('outbox_via_check', sql`(${t.sentVia} is null or ${t.sentVia} in ('simulation', 'api')) and (${t.target} <> 'vector' or (${t.state} = 'sent') = (${t.sentVia} is not null))`),
+  check('outbox_result_check', sql`${t.resultRef} is null or btrim(${t.resultRef}) <> ''`),
+  uniqueIndex('outbox_vector_once_idx').on(t.objectRef).where(sql`${t.target} = 'vector'`),
 ]);
-

@@ -13,7 +13,7 @@ import { BUDGET_POSTS, type AnswerType, type BudgetPost, type QuestionTheme } fr
 import { amend, recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus } from '@/server/commerce/world';
 import {
-  articlePrices, bomLines, characteristicDefs, costBudgets, counters, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions, knowhowNotes,
+  articlePrices, bomLines, characteristicDefs, costBudgets, counters, dealLineOptions, dealLines, dealMembers, dealParts, deals, feedbackOptions, knowhowNotes,
   machineTypes, machineVersions, machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems, priceLists, projectFeedback,
   questionnaires, questions, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
 } from '../schema';
@@ -207,6 +207,8 @@ export async function seedDemo(tx: Tx): Promise<void> {
   const deltaPrices: Record<string, number> = {
     'ART-700346': 35, 'ART-700520': 4, 'ART-700640': 11, 'ART-700641': 6, 'ART-700710': 5, 'ART-700712': 5, 'ART-800110': 2.5, 'ART-800120': 6, 'ART-800032': 22,
     'ART-800210': 15, 'ART-800220': 7, 'ART-800250': 21, 'ART-800315': 12, 'ART-900001': 22, 'ART-910330': 6, 'ART-910902': 4.5, 'ART-910508': 1.5, 'ART-920010': 9, 'ART-920020': 6,
+    // Spare parts (DMO-1): the last purchase prices of the parts of the spare-parts offer below.
+    'ART-930101': 0.42, 'ART-930102': 0.08, 'ART-930103': 0.65,
   };
   for (const [a, p] of Object.entries(deltaPrices)) priced.set(a, p);
   for (const [a, p] of priced) await tx.insert(articlePrices).values({ article: a, unitPriceKeur: p, on: '2026-11-02', source: 'simulation' });
@@ -517,12 +519,28 @@ export async function seedDemo(tx: Tx): Promise<void> {
   const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'VOLTA-PROC', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
   await line(d51, 1, 'EMP-200 v3', 1, []);
 
+  // Spare parts (DMO-1): Veldspar asked for spare parts after a year (activity of 14 Oct 2026); offer A sent, then ordered with the
+  // project number of the chrono; the order queued the creation of its shipment request in Vector (sent by the job when
+  // MODULUS_VECTOR is simulation or api).
+  const d52 = await deal({ ref: 'AF-2026-0052', cas: 3, customer: 'VELDSPAR', site: 'Carrière de Rietfontein', place: 'RIETFONTEIN', origin: 'customer_request', owner: 'Hugo Lemaire', wished: 'déc. 2026',
+    need: 'Pièces de rechange pour l’unité de stockage et de pompage livrée en 2025.', prob: 80, created: '2026-10-20', team: [] });
+  await tx.update(deals).set({ kind: 'spare_parts' }).where(eq(deals.id, d52));
+  for (const [n, art, des, q, u, sale, weeks] of [
+    [1, 'ART-930101', 'Garniture mécanique de pompe', 2, 'u', 0.6, 3], [2, 'ART-930102', 'Kit de joints de vanne', 6, 'u', 0.12, 1], [3, 'ART-930103', 'Capteur de niveau radar', 1, 'u', 0.95, 4],
+  ] as const) await tx.insert(dealParts).values({ dealId: d52, number: n, article: art, designation: des, quantity: q, unit: u, unitSaleKeur: sale, leadWeeks: weeks, createdAt: at('2026-10-22') });
+  const o52 = await offer(d52, 'A', { created: '2026-11-05', assumptions: 'Livraison rendue carrière (DAP). Pièces d’origine du constructeur.' });
+  await send(o52, '2026-11-09', 'Hugo Lemaire');
+  {
+    const w = await loadModulus(tx, '2026-11-20');
+    await recordOrder(tx, w, w.rows.offerRows.find((x) => x.id === o52.id)!, actor('Hugo Lemaire', 'sales'), { orderedOn: '2026-11-20', customerOrderRef: 'PO-VQ-2026-0311', keystoneProject: null, chronoNumber: 'VLD-112', neededOn: '2026-12-15' });
+  }
+
   // The activity log (./crm-demo.ts), after the deals it names.
   await seedDemoActivities(tx, crm, userId, dealId);
 
   // Reviews still to decide: AF-2026-0049 A and AF-2026-0042 B (above 150 k€).
 
   // Counters after the explicit references of the data set.
-  for (const [prefix, year, value] of [['AF', 2026, 51], ['AF', 2025, 27], ['AF', 2024, 15], ['DC', 2026, 21], ['DC', 2025, 31]] as const)
+  for (const [prefix, year, value] of [['AF', 2026, 52], ['AF', 2025, 27], ['AF', 2024, 15], ['DC', 2026, 21], ['DC', 2025, 31]] as const)
     await tx.insert(counters).values({ prefix, year, value }).onConflictDoUpdate({ target: [counters.prefix, counters.year], set: { value } });
 }

@@ -32,6 +32,13 @@ to do, have done once, have only quoted, never did, or should avoid).
   the list is given to Keystone through `modulus.pub_clients` (reference query; its first four columns are those of
   `keystone.pub_clients`; drafts M-3 and K-4). DATA-0 to DATA-10: the beta holds fictitious data only
   (`src/server/db/seed/crm-demo.ts`, `docs/DONNEES.md` § « Jeu de démonstration »).
+- **Spare parts and Vector (DMO-1 of Vector, done on Modulus's side 30 Nov 2026; `docs/DELIVERY-1.md` § 7)**: a deal sells
+  machines or spare parts (`deals.kind`; part lines `deal_parts`, frozen into the offer as `FrozenConfiguration.parts`; the
+  order carries the chrono project number, entered until Keystone's DK-3, and never a Keystone project; no amendment); reference
+  query `modulus.pub_commandes_pieces` (one row per ordered part, **no price**; draft M-4 to Matrix); the order queues the
+  creation of Vector's shipment request in the `outbox` (`src/domain/spare-parts.ts`, `src/server/integrations/vector/outbox.ts`,
+  job `vector-outbox`, `MODULUS_VECTOR` off | simulation | api, `VECTOR_API_URL`, `VECTOR_API_TOKEN`, `VECTOR_API_SECRET`);
+  Vector's endpoint does not exist yet (draft DV-1). Defaults DMO-1-a to DMO-1-d in `docs/DECISIONS.md` § 4 quater.
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
   schema `modulus`, role `modulus_app` (still NOLOGIN until its password is set); the database and the host are never

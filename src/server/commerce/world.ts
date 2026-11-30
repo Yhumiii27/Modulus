@@ -7,12 +7,12 @@
 import { computeBom, type BomDelta, type BomLine } from '@/domain/bom';
 import { evaluate, type CfgRule, type Characteristics } from '@/domain/configurator';
 import { EMPTY_TRACE, levelOf, mergeTraces, type Trace } from '@/domain/knowhow';
-import { priceConfiguration, priceLine, type FrozenConfiguration, type FrozenLine, type FrozenOption } from '@/domain/offer';
+import { priceConfiguration, priceLine, type FrozenConfiguration, type FrozenLine, type FrozenOption, type FrozenPart } from '@/domain/offer';
 import { budgetRows, budgetTotal, computedTotal, listInForce, materialOf, round1, type BudgetEntry, type BudgetRow } from '@/domain/pricing';
 import { SETTINGS_KEY, settingsOf, type Settings } from '@/domain/settings';
 import type { BudgetPost, ConditionOp, KnowhowLevel, OptionOrigin, RuleKind } from '@/domain/vocab';
 import {
-  appSettings, articlePrices, bomLines, characteristicDefs, costBudgets, customerActivities, customerContacts, customerSites, customers, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions,
+  appSettings, articlePrices, bomLines, characteristicDefs, costBudgets, customerActivities, customerContacts, customerSites, customers, dealLineOptions, dealParts, dealLines, dealMembers, deals, feedbackOptions,
   knowhowNotes, machineTypes, machineVersions, machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems,
   priceLists, projectFeedback, questionnaires, questions, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations,
   versionCharacteristics,
@@ -23,6 +23,7 @@ export type MachineRow = typeof machines.$inferSelect;
 export type VersionRow = typeof machineVersions.$inferSelect;
 export type OptionRow = typeof options.$inferSelect;
 export type DealRow = typeof deals.$inferSelect;
+export type PartRow = typeof dealParts.$inferSelect;
 export type OfferRow = typeof offers.$inferSelect;
 export type QuoteRow = typeof quoteRequests.$inferSelect;
 export type SoldRow = typeof soldConfigurations.$inferSelect;
@@ -58,7 +59,7 @@ async function loadRows(q: DB | Tx) {
   const [
     types, charDefs, machineRows, versionRows, versionCharRows, bomRows, priceRows, optionRows, optionMachineRows, ruleRows, deltaRows, budgetRowsDb, listRows,
     itemRows, customerRows, dealRows, memberRows, lineRows, lineOptionRows, offerRows, reviewRows, soldRows, questionnaireRows, questionRows, quoteRows,
-    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows,
+    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows, partRows,
   ] = await all(q, [
     () => q.select().from(machineTypes), () => q.select().from(characteristicDefs), () => q.select().from(machines), () => q.select().from(machineVersions),
     () => q.select().from(versionCharacteristics), () => q.select().from(bomLines), () => q.select().from(articlePrices), () => q.select().from(options), () => q.select().from(optionMachines),
@@ -67,12 +68,12 @@ async function loadRows(q: DB | Tx) {
     () => q.select().from(offers), () => q.select().from(offerReviews), () => q.select().from(soldConfigurations), () => q.select().from(questionnaires), () => q.select().from(questions),
     () => q.select().from(quoteRequests), () => q.select().from(quoteAnswers), () => q.select().from(quoteEstimates), () => q.select().from(quoteBomDeltas), () => q.select().from(quoteMessages),
     () => q.select().from(projectFeedback), () => q.select().from(feedbackOptions), () => q.select().from(knowhowNotes), () => q.select().from(appSettings),
-    () => q.select().from(customerSites), () => q.select().from(customerContacts), () => q.select().from(customerActivities),
+    () => q.select().from(customerSites), () => q.select().from(customerContacts), () => q.select().from(customerActivities), () => q.select().from(dealParts),
   ]);
   return {
     types, charDefs, machineRows, versionRows, versionCharRows, bomRows, priceRows, optionRows, optionMachineRows, ruleRows, deltaRows, budgetRowsDb, listRows,
     itemRows, customerRows, dealRows, memberRows, lineRows, lineOptionRows, offerRows, reviewRows, soldRows, questionnaireRows, questionRows, quoteRows,
-    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows,
+    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows, partRows,
   };
 }
 
@@ -117,6 +118,8 @@ export async function loadModulus(q: DB | Tx, today: string) {
   const membersOf = group(r.memberRows, (m) => m.dealId);
   const linesOf = group(r.lineRows, (l) => l.dealId);
   for (const l of linesOf.values()) l.sort((a, b) => a.number - b.number);
+  const partsOf = group(r.partRows, (p) => p.dealId);
+  for (const l of partsOf.values()) l.sort((a, b) => a.number - b.number);
   const lineOptionsOf = group(r.lineOptionRows, (l) => l.lineId);
   const offersOf = group(r.offerRows, (o) => o.dealId);
   for (const l of offersOf.values()) l.sort((a, b) => a.letter.localeCompare(b.letter));
@@ -274,12 +277,20 @@ export async function loadModulus(q: DB | Tx, today: string) {
         machineBudgetKeur: budgetOfVersion(v.id).entered, options: fo, bom: bom.lines,
       });
     });
+  /** The part lines of a spare-parts deal (DMO-1): sale price as entered, unit budget from the last purchase price when known. */
+  const frozenParts = (dealId: string): FrozenPart[] =>
+    (partsOf.get(dealId) ?? []).map((p) => ({
+      number: p.number, article: p.article, designation: p.designation, quantity: p.quantity, unit: p.unit, unitSaleKeur: p.unitSaleKeur,
+      unitBudgetKeur: prices.get(p.article) ?? null, leadWeeks: p.leadWeeks,
+    }));
   const configurationOf = (dealId: string, o: { discountPct: number; currency: string; rate: number | null; assumptions: string | null; reservations: string | null }): FrozenConfiguration => {
-    const lines = frozenLines(dealId);
+    const spare = dealBy.get(dealId)?.kind === 'spare_parts';
+    const lines = spare ? [] : frozenLines(dealId);
     const first = lines[0] ? machineByCode.get(lines[0].machine) : undefined;
     const type = first ? typeBy.get(first.typeCode) : undefined;
     return priceConfiguration(lines, {
-      priceList: listNow?.code ?? null, discountPct: o.discountPct, payment: type ? { deposit: type.depositPct, delivery: type.deliveryPct, acceptance: type.acceptancePct } : null,
+      parts: spare ? frozenParts(dealId) : [],
+      priceList: spare ? null : listNow?.code ?? null, discountPct: o.discountPct, payment: type ? { deposit: type.depositPct, delivery: type.deliveryPct, acceptance: type.acceptancePct } : null,
       currency: o.currency, rate: o.rate, assumptions: o.assumptions, reservations: o.reservations,
     });
   };
@@ -289,7 +300,7 @@ export async function loadModulus(q: DB | Tx, today: string) {
     const last = sent[sent.length - 1];
     if (last?.totalSaleKeur != null) return last.totalSaleKeur;
     const c = configurationOf(dealId, { discountPct: 0, currency: 'EUR', rate: null, assumptions: null, reservations: null });
-    return c.lines.length ? c.saleKeur : null;
+    return c.lines.length || c.parts?.length ? c.saleKeur : null;
   };
   const evaluateLine = (versionId: string, dealId: string | null, chosen: Iterable<string>) => {
     const v = versionBy.get(versionId)!;
@@ -298,9 +309,9 @@ export async function loadModulus(q: DB | Tx, today: string) {
 
   return {
     today, settings, rows: r, typeBy, machineBy, machineByCode, versionBy, versionsOf, optionBy, optionByCode, optionMachinesBy, bomOf, charsOf, deltasOf, prices,
-    estimateBy, quoteBy, listNow, itemsOf, customerBy, customerByCode, sitesOf, siteBy, contactsOf, contactBy, activitiesOf, dealsOfCustomer, dealBy, membersOf, linesOf, lineOptionsOf, offersOf, reviewsOf, questionsOf, answersOf, messagesOf,
+    estimateBy, quoteBy, listNow, itemsOf, customerBy, customerByCode, sitesOf, siteBy, contactsOf, contactBy, activitiesOf, dealsOfCustomer, dealBy, membersOf, linesOf, partsOf, lineOptionsOf, offersOf, reviewsOf, questionsOf, answersOf, messagesOf,
     soldVersions, feedbackOf, feedbackOptionsOf, published, latest, saleOfMachine, saleOfOption, bomOfVersion, deltasOfOption, budgetOfVersion, budgetOfOption,
-    estimateBudget, characteristicsOf, cfgRules, availableOptions, traceOf, levelAt, optionTrace, optionLevel, lastSold, frozenLines, configurationOf, dealAmount,
+    estimateBudget, characteristicsOf, cfgRules, availableOptions, traceOf, levelAt, optionTrace, optionLevel, lastSold, frozenLines, frozenParts, configurationOf, dealAmount,
     evaluateLine,
   };
 }

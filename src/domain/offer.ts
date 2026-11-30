@@ -31,9 +31,26 @@ export interface FrozenLine {
   bom: ComputedBomLine[];
 }
 
+/**
+ * A part line of a spare-parts deal (DMO-1): the article, its quantity and unit, the unit sale price entered, the unit budget
+ * computed from the last purchase price when it is known (cost data, D-15), the lead time.
+ */
+export interface FrozenPart {
+  number: number;
+  article: string;
+  designation: string;
+  quantity: number;
+  unit: string;
+  unitSaleKeur: number | null;
+  unitBudgetKeur: number | null;
+  leadWeeks: number;
+}
+
 export interface FrozenConfiguration {
   priceList: string | null;
   lines: FrozenLine[];
+  /** Spare parts (DMO-1); absent from the offers of a machines deal and from those frozen before. */
+  parts?: FrozenPart[];
   grossSaleKeur: number;
   discountPct: number;
   saleKeur: number;
@@ -78,19 +95,21 @@ export function priceLine(l: LineInput): FrozenLine {
 /** The configuration of a deal priced with a discount (D-4: a %, on the total). */
 export function priceConfiguration(lines: readonly FrozenLine[], o: {
   priceList: string | null; discountPct: number; payment: FrozenConfiguration['payment']; currency: string; rate: number | null;
-  assumptions: string | null; reservations: string | null;
+  assumptions: string | null; reservations: string | null; parts?: readonly FrozenPart[];
 }): FrozenConfiguration {
   const gaps: string[] = [];
+  const parts = o.parts ?? [];
   for (const l of lines) {
     if (l.machineSaleKeur == null) gaps.push(`${l.machine}: no sale price`);
     for (const x of l.options) if (x.saleKeur == null) gaps.push(`${x.code}: no sale price`);
   }
-  if (!lines.length) gaps.push('no line');
-  const gross = r1(lines.reduce((n, l) => n + (l.unitSaleKeur ?? 0) * l.quantity, 0));
-  const budget = r1(lines.reduce((n, l) => n + (l.unitBudgetKeur ?? 0) * l.quantity, 0));
+  for (const p of parts) if (p.unitSaleKeur == null) gaps.push(`${p.article}: no sale price`);
+  if (!lines.length && !parts.length) gaps.push('no line');
+  const gross = r1(lines.reduce((n, l) => n + (l.unitSaleKeur ?? 0) * l.quantity, 0) + parts.reduce((n, p) => n + (p.unitSaleKeur ?? 0) * p.quantity, 0));
+  const budget = r1(lines.reduce((n, l) => n + (l.unitBudgetKeur ?? 0) * l.quantity, 0) + parts.reduce((n, p) => n + (p.unitBudgetKeur ?? 0) * p.quantity, 0));
   return {
-    priceList: o.priceList, lines: [...lines], grossSaleKeur: gross, discountPct: o.discountPct, saleKeur: r1(gross * (1 - o.discountPct / 100)), budgetKeur: budget,
-    leadWeeks: lines.reduce((m, l) => Math.max(m, l.leadWeeks), 0), payment: o.payment, currency: o.currency, rate: o.rate, assumptions: o.assumptions,
+    priceList: o.priceList, lines: [...lines], ...(parts.length ? { parts: [...parts] } : {}), grossSaleKeur: gross, discountPct: o.discountPct, saleKeur: r1(gross * (1 - o.discountPct / 100)), budgetKeur: budget,
+    leadWeeks: Math.max(lines.reduce((m, l) => Math.max(m, l.leadWeeks), 0), parts.reduce((m, p) => Math.max(m, p.leadWeeks), 0)), payment: o.payment, currency: o.currency, rate: o.rate, assumptions: o.assumptions,
     reservations: o.reservations, gaps,
   };
 }

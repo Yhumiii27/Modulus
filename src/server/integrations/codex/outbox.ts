@@ -7,7 +7,7 @@ import { deals, offers, outbox } from '@/server/db/schema';
 import type { DB } from '@/server/db/types';
 
 export async function runOutbox(db: DB): Promise<number> {
-  const pending = await db.select().from(outbox).where(eq(outbox.state, 'pending'));
+  const pending = await db.select().from(outbox).where(and(eq(outbox.target, 'codex'), eq(outbox.state, 'pending')));
   for (const m of pending) {
     await db.transaction(async (t) => {
       const ref = `OFR-SIM-${m.objectRef.replace(/[^A-Z0-9]+/g, '-')}`;
