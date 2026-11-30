@@ -15,8 +15,8 @@ import { CheckCircle, Warning } from '@phosphor-icons/react/dist/ssr';
 import { marginRate } from '@/domain/pricing';
 import { reviewCleared } from '@/domain/review';
 import { can } from '@/domain/rights';
-import { CUSTOMER_STATUS_LABEL, type CustomerStatus, DEAL_ORIGIN_LABEL, DEAL_STATE_LABEL, SALE_CASE_LABEL, TEAM_ROLE_LABEL, isActiveDeal, isOpenQuote, type DealOrigin, type DealState, type SaleCase, type TeamRole } from '@/domain/vocab';
-import { CloseDealForm, EditDealForm, LineForm, MemberForm, NewQuoteForm, OfferForm, OrderForm, RemoveLineButton, ReviewForm, SendOfferForm } from '@/features/commerce/forms';
+import { CUSTOMER_STATUS_LABEL, type CustomerStatus, DEAL_KIND_LABEL, type DealKind, DEAL_ORIGIN_LABEL, DEAL_STATE_LABEL, SALE_CASE_LABEL, TEAM_ROLE_LABEL, isActiveDeal, isOpenQuote, type DealOrigin, type DealState, type SaleCase, type TeamRole } from '@/domain/vocab';
+import { CloseDealForm, EditDealForm, LineForm, MemberForm, NewQuoteForm, OfferForm, OrderForm, PartForm, RemoveLineButton, RemovePartButton, ReviewForm, SendOfferForm } from '@/features/commerce/forms';
 import { machineOptions } from '@/features/commerce/options';
 import s from '@/features/commerce/pages.module.css';
 import { DealTag, LevelTag, OfferTag, QuoteTag } from '@/features/commerce/tags';
@@ -42,7 +42,9 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   if (!acc.sheet) notFound();
   const tab = ['offers', 'review', 'journal'].includes(String(sp.tab)) ? String(sp.tab) : 'lines';
   const customer = w.customerBy.get(d.customerId)!;
-  const lines = w.frozenLines(d.id);
+  const spare = d.kind === 'spare_parts';
+  const lines = spare ? [] : w.frozenLines(d.id);
+  const parts = spare ? w.frozenParts(d.id) : [];
   const offersOf = w.offersOf.get(d.id) ?? [];
   const draft = offersOf.find((o) => o.state === 'draft') ?? null;
   const sent = offersOf.filter((o) => o.state === 'sent');
@@ -56,9 +58,9 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const people = (await (await getDb()).select().from(users)).filter((u) => u.active && !members.some((m) => m.userId === u.id)).map((u) => ({ value: u.id, label: u.name }));
 
   const primary = !mayDeal || !active ? undefined
-    : d.state === 'offer_sent' && sent.length && !draft ? <OrderForm dealRef={d.ref} letters={sent.map((o) => o.letter)} today={today} />
+    : d.state === 'offer_sent' && sent.length && !draft ? <OrderForm dealRef={d.ref} letters={sent.map((o) => o.letter)} today={today} spareParts={spare} />
     : draft && cleared && draftCfg && !draftCfg.gaps.length ? <SendOfferForm dealRef={d.ref} letter={draft.letter} currency={draft.currency} />
-    : !draft && lines.length ? <OfferForm dealRef={d.ref} d={{ discount: 0, validity: w.settings.offerValidityDays, currency: 'EUR', assumptions: offersOf.at(-1)?.assumptions ?? null, reservations: null }} primary />
+    : !draft && (lines.length || parts.length) ? <OfferForm dealRef={d.ref} d={{ discount: 0, validity: w.settings.offerValidityDays, currency: 'EUR', assumptions: offersOf.at(-1)?.assumptions ?? null, reservations: null }} primary />
     : undefined;
   const steps: DealState[] = ['open', 'quoting', 'offer_sent', d.state === 'lost' || d.state === 'abandoned' ? (d.state as DealState) : 'won'];
 
@@ -68,6 +70,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
       <div className={s.grid2}>
         <SectionCard title={t('Deal')}>
           <KeyValueList items={[
+            { k: t('What the deal sells'), v: t(DEAL_KIND_LABEL[d.kind as DealKind]) },
             { k: t('Sale case'), v: t(SALE_CASE_LABEL[d.saleCase as SaleCase]) },
             { k: t('Customer'), v: <><Link href={`/customers/${customer.code}`}>{customer.name}</Link> <span className={s.muted}>· {t(CUSTOMER_STATUS_LABEL[customer.status as CustomerStatus])}{customer.ownerName ? ` · ${customer.ownerName}` : ''}</span></> },
             ...(d.capexNeed ? [{ k: t('Arche need'), v: <>{d.capexNeed} <span className={s.muted}>· {t('machine need of the CAPEX; the order will be its G2 Go')}</span></> }] : []),
@@ -100,7 +103,29 @@ export default async function DealPage({ params, searchParams }: { params: Promi
               </Table>
             </SectionCard>
           ))}
-          {!lines.length && <EmptyState>{t('No configuration line yet')}</EmptyState>}
+          {spare && (
+            <SectionCard title={t('Spare parts')} hint={t('The order creates the shipment request in Vector; no price leaves Modulus.')}>
+              {parts.length ? (
+                <Table size={12.5}>
+                  <thead><tr><Th>{t('Line')}</Th><Th>{t('Article')}</Th><Th align="right">{t('Quantity')}</Th><Th align="right">{t('Unit price')}</Th>{acc.costs && <Th align="right">{t('Budget')}</Th>}<Th>{t('Lead time')}</Th>{active && mayDeal && <Th />}</tr></thead>
+                  <tbody>
+                    {parts.map((p) => (
+                      <tr key={p.number}>
+                        <Td>{p.number}</Td>
+                        <Td>{p.designation} <span className={s.muted}>{p.article}</span></Td>
+                        <Td numeric>{p.quantity} {p.unit}</Td>
+                        <Td numeric>{fmtKeur(p.unitSaleKeur, lang)}</Td>
+                        {acc.costs && <Td numeric>{fmtKeur(p.unitBudgetKeur, lang)}</Td>}
+                        <Td nowrap>{p.leadWeeks} {t('weeks')}</Td>
+                        {active && mayDeal && <Td nowrap><PartForm dealRef={d.ref} d={{ line: p.number, article: p.article, designation: p.designation, quantity: p.quantity, unit: p.unit, sale: p.unitSaleKeur, weeks: p.leadWeeks }} /><RemovePartButton dealRef={d.ref} number={p.number} /></Td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              ) : <EmptyState>{t('No part line yet')}</EmptyState>}
+            </SectionCard>
+          )}
+          {!spare && !lines.length && <EmptyState>{t('No configuration line yet')}</EmptyState>}
         </div>
       </div>
     );
@@ -199,12 +224,13 @@ export default async function DealPage({ params, searchParams }: { params: Promi
         screen="deal"
         title={`${d.ref} · ${customer.name}`}
         crumbs={['Commerce', 'Deals']}
-        subtitle={<><DealTag state={d.state} t={t} /> <Tag tone="accent-2" size="sm">{t('case')} {d.saleCase}</Tag></>}
+        subtitle={<><DealTag state={d.state} t={t} /> <Tag tone="accent-2" size="sm">{t('case')} {d.saleCase}</Tag>{spare && <> <Tag tone="outline" size="sm">{t('Spare parts')}</Tag></>}</>}
         primary={primary}
         actions={mayDeal ? <>
           {active && draft && <OfferForm dealRef={d.ref} letter={draft.letter} d={{ discount: draft.discountPct, validity: draft.validityDays, currency: draft.currency, assumptions: draft.assumptions, reservations: draft.reservations }} />}
-          {active && <LineForm dealRef={d.ref} machines={machineOptions(w)} />}
-          {active && <NewQuoteForm deals={[]} machines={machineOptions(w)} deal={d.ref} />}
+          {active && !spare && <LineForm dealRef={d.ref} machines={machineOptions(w)} />}
+          {active && spare && <PartForm dealRef={d.ref} />}
+          {active && !spare && <NewQuoteForm deals={[]} machines={machineOptions(w)} deal={d.ref} />}
           {active && <EditDealForm dealRef={d.ref} d={{ probability: d.probability, site: d.deliverySite, wished: d.wishedFor, need: d.need }} />}
           {active && <MemberForm dealRef={d.ref} people={people} />}
           {active && <CloseDealForm dealRef={d.ref} to="lost" />}

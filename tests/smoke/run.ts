@@ -72,6 +72,12 @@ async function main(): Promise<void> {
   check(customersCsv.status === 200 && customersCsv.body.includes('subsidiary_code') && !customersCsv.body.includes('@'), 'the register exports as CSV, without contacts');
   check((await get('/quotes/DC-2026-0020', 'sales_director')).body.includes('Demande incomplète'), 'an incomplete request lists its missing answers');
   check((await get('/sold/CV-2025-0002?tab=feedback', 'estimator')).body.includes('REX-DEMO-031'), 'the project return shows its REX');
+  // Spare parts (DMO-1): the deal's part lines, and its order with the chrono number and the shipment request to Vector.
+  const spare = await get('/deals/AF-2026-0052', 'sales_director');
+  check(spare.status === 200 && spare.body.includes('Pièces de rechange') && spare.body.includes('ART-930101'), 'a spare-parts deal shows its part lines');
+  const spareSold = /\/sold\/(CV-\d{4}-\d{4})/.exec(spare.body)?.[1];
+  const spareCv = spareSold ? await get(`/sold/${spareSold}`, 'sales_director') : null;
+  check(!!spareCv && spareCv.status === 200 && spareCv.body.includes('VLD-112') && spareCv.body.includes('Demande d’expédition (Vector)'), 'its order carries the chrono number and the shipment request to Vector');
   check((await get('/configurator?machine=EMP-400', 'sales')).body.includes('obligatoire si'), 'the configurator imposes a mandatory option and cites the rule');
 
   // Two prices never mixed (D-15) and the deals of a team (U-2).

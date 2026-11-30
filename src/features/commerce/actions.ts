@@ -11,16 +11,16 @@ import { missingAnswers } from '@/domain/quotes';
 import { can, canSeeDealPrices, FORBIDDEN } from '@/domain/rights';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, SettingsSchema } from '@/domain/settings';
 import {
-  ANSWER_TYPES, BUDGET_POSTS, CONDITION_OPS, CURRENCIES, DEAL_ORIGINS, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FORMATS, KNOWHOW_LEVELS, LOSS_REASONS,
+  ANSWER_TYPES, BUDGET_POSTS, CONDITION_OPS, CURRENCIES, DEAL_KINDS, DEAL_ORIGINS, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FORMATS, KNOWHOW_LEVELS, LOSS_REASONS,
   OPTION_CATEGORIES, QUESTION_THEMES, RULE_KINDS, TEAM_ROLES, UNITS, familyKey, isHourPost, type DealState,
 } from '@/domain/vocab';
 import { amend, offerReview, recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus, type ModulusWorld } from '@/server/commerce/world';
 import { Refusal, all, audit, bool, isoDay, nextRef, num, opt, reasonOf, run, str, tx, viewerWith, type ActionResult } from '@/server/commerce/write';
 import {
-  appSettings, bomLines, characteristicDefs, costBudgets, customers, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions, knowhowNotes, machineVersions,
+  appSettings, bomLines, characteristicDefs, costBudgets, customers, dealLineOptions, dealLines, dealMembers, dealParts, deals, feedbackOptions, knowhowNotes, machineVersions,
   machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems, priceLists, projectFeedback, questionnaires, questions,
-  quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
+  outbox, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
 } from '@/server/db/schema';
 import type { Tx } from '@/server/db/types';
 import type { Viewer } from '@/server/viewer';
@@ -331,10 +331,13 @@ export async function createDealAction(_: Prev, fd: FormData): Promise<ActionRes
       saleCase: z.coerce.number().int().min(1).max(3), customer: z.string().nullable(), prospectName: z.string().max(160).nullable(), prospectCountry: z.string().regex(FORMATS.country, 'A country code (ISO, two letters) is expected').nullable(),
       intermediary: z.string().nullable(), capexNeed: z.string().regex(FORMATS.capexNeed, 'CAPEX need: CPX-SSS-YYYY-NN/BNN').nullable(), site: z.string().max(160), customerSite: z.string().uuid().nullable(),
       origin: z.enum(DEAL_ORIGINS), need: z.string().min(3, 'The need is required').max(4000), wished: z.string().max(60).nullable(), budget: z.number().positive().nullable(), probability: z.number().int().min(0).max(100),
+      kind: z.enum(DEAL_KINDS),
     }).parse({
+      kind: str(fd, 'kind') || 'machines',
       saleCase: str(fd, 'saleCase'), customer: opt(fd, 'customer'), prospectName: opt(fd, 'prospectName'), prospectCountry: opt(fd, 'prospectCountry')?.toUpperCase() ?? null, intermediary: opt(fd, 'intermediary'),
       capexNeed: opt(fd, 'capexNeed')?.toUpperCase() ?? null, site: str(fd, 'site'), customerSite: opt(fd, 'customerSite'), origin: str(fd, 'origin') || 'customer_request', need: str(fd, 'need'), wished: opt(fd, 'wished'), budget: num(fd, 'budget'), probability: num(fd, 'probability') ?? 20,
     });
+    if (i.kind === 'spare_parts' && i.saleCase === 1) throw new Refusal('Spare parts are sold in case 2 or 3: case 1 answers the machine need of a CAPEX');
     if (i.saleCase === 1 && !i.capexNeed) throw new Refusal('Case 1 comes from the machine need of an Arche CAPEX');
     if (i.saleCase !== 1 && i.capexNeed) throw new Refusal('Only case 1 comes from an Arche CAPEX');
     if (i.saleCase === 2 && !i.intermediary) throw new Refusal('Case 2 needs the intermediary subsidiary');
@@ -361,10 +364,10 @@ export async function createDealAction(_: Prev, fd: FormData): Promise<ActionRes
       const ref = await nextRef(t, 'AF', today);
       const [d] = await t.insert(deals).values({
         ref, saleCase: i.saleCase, customerId, intermediaryId: i.saleCase === 2 ? i.intermediary : null, capexNeed: i.saleCase === 1 ? i.capexNeed : null, deliverySite: i.site.length >= 2 ? i.site : site!.name, customerSiteId: site?.id ?? null,
-        origin: i.saleCase === 1 ? 'capex_need' : i.origin === 'capex_need' ? 'customer_request' : i.origin, ownerId: v.userId, ownerName: v.name, need: i.need, wishedFor: i.wished, customerBudgetKeur: i.budget, probability: i.probability,
+        origin: i.saleCase === 1 ? 'capex_need' : i.origin === 'capex_need' ? 'customer_request' : i.origin, ownerId: v.userId, ownerName: v.name, need: i.need, wishedFor: i.wished, customerBudgetKeur: i.budget, probability: i.probability, kind: i.kind,
       }).returning({ id: deals.id });
       await t.insert(dealMembers).values({ dealId: d.id, userId: v.userId, userName: v.name, role: 'sales' });
-      await audit(t, v, { objectRef: ref, change: `deal opened (case ${i.saleCase})`, area: 'Deals', entityType: 'deal', entityId: d.id });
+      await audit(t, v, { objectRef: ref, change: `deal opened (case ${i.saleCase}${i.kind === 'spare_parts' ? ', spare parts' : ''})`, area: 'Deals', entityType: 'deal', entityId: d.id });
     });
   }, ['/', '/deals', '/customers']);
 }
@@ -410,6 +413,7 @@ export async function saveLineAction(_: Prev, fd: FormData): Promise<ActionResul
       const w = await world(t, today);
       const d = dealFor(w, v, ref);
       activeDeal(d);
+      if (d.kind === 'spare_parts') throw new Refusal('A spare-parts deal has part lines, not machines');
       const m = w.machineByCode.get(i.machine);
       const existing = i.line != null ? (w.linesOf.get(d.id) ?? []).find((l) => l.number === i.line) : null;
       if (i.line != null && !existing) throw new Refusal('Unknown line');
@@ -456,6 +460,56 @@ export async function removeLineAction(ref: string, number: number): Promise<Act
   }, dealPaths(ref));
 }
 
+/**
+ * Adds or changes a part line of a spare-parts deal (DMO-1): an article ART-…, its designation, quantity and unit, the unit sale
+ * price (k€) and the lead time. The sale price only: the budget is computed from the last purchase price, never entered here.
+ */
+export async function savePartAction(_: Prev, fd: FormData): Promise<ActionResult> {
+  const ref = str(fd, 'ref');
+  return run(async () => {
+    const v = await viewerWith('deal');
+    const i = z.object({
+      line: z.number().int().nullable(), article: z.string().regex(FORMATS.article, 'Article: ART- and six digits'), designation: z.string().trim().min(2, 'The designation is required').max(200),
+      quantity: z.number().positive('The quantity must be positive').max(100000), unit: z.enum(UNITS), sale: z.number().positive('The sale price must be positive').max(100000).nullable(), weeks: z.number().int().min(0).max(104),
+    }).parse({ line: num(fd, 'line'), article: str(fd, 'article').toUpperCase(), designation: str(fd, 'designation'), quantity: num(fd, 'quantity'), unit: str(fd, 'unit') || 'u', sale: num(fd, 'sale'), weeks: num(fd, 'weeks') ?? 0 });
+    await tx(async (t, today) => {
+      const w = await world(t, today);
+      const d = dealFor(w, v, ref);
+      activeDeal(d);
+      if (d.kind !== 'spare_parts') throw new Refusal('Only a spare-parts deal has part lines');
+      const parts = w.partsOf.get(d.id) ?? [];
+      const existing = i.line != null ? parts.find((p) => p.number === i.line) : null;
+      if (i.line != null && !existing) throw new Refusal('Unknown line');
+      const values = { article: i.article, designation: i.designation, quantity: i.quantity, unit: i.unit, unitSaleKeur: i.sale, leadWeeks: i.weeks };
+      let n: number;
+      if (existing) {
+        n = existing.number;
+        await t.update(dealParts).set({ ...values, updatedAt: new Date() }).where(eq(dealParts.id, existing.id));
+      } else {
+        n = Math.max(0, ...parts.map((p) => p.number)) + 1;
+        await t.insert(dealParts).values({ dealId: d.id, number: n, ...values });
+      }
+      if (d.state === 'open') await t.update(deals).set({ state: 'quoting', updatedAt: new Date() }).where(eq(deals.id, d.id));
+      await audit(t, v, { objectRef: ref, change: `part line ${n}${existing ? ' changed' : ' added'}: ${i.article} × ${i.quantity} ${i.unit}`, area: 'Deals', entityType: 'deal', entityId: d.id });
+    });
+  }, dealPaths(ref));
+}
+
+export async function removePartAction(ref: string, number: number): Promise<ActionResult> {
+  return run(async () => {
+    const v = await viewerWith('deal');
+    await tx(async (t, today) => {
+      const w = await world(t, today);
+      const d = dealFor(w, v, ref);
+      activeDeal(d);
+      const p = (w.partsOf.get(d.id) ?? []).find((x) => x.number === number);
+      if (!p) throw new Refusal('Unknown line');
+      await t.delete(dealParts).where(eq(dealParts.id, p.id));
+      await audit(t, v, { objectRef: ref, change: `part line ${number} removed (${p.article})`, area: 'Deals', entityType: 'deal', entityId: d.id });
+    });
+  }, dealPaths(ref));
+}
+
 /** Closes a deal as lost or abandoned (a reason is required, D-2). */
 export async function closeDealAction(_: Prev, fd: FormData): Promise<ActionResult> {
   const ref = str(fd, 'ref');
@@ -487,7 +541,7 @@ export async function createOfferAction(_: Prev, fd: FormData): Promise<ActionRe
       const w = await world(t, today);
       const d = dealFor(w, v, ref);
       activeDeal(d);
-      if (!(w.linesOf.get(d.id) ?? []).length) throw new Refusal('Add a configuration line first');
+      if (d.kind === 'spare_parts' ? !(w.partsOf.get(d.id) ?? []).length : !(w.linesOf.get(d.id) ?? []).length) throw new Refusal(d.kind === 'spare_parts' ? 'Add a part line first' : 'Add a configuration line first');
       const mine = w.offersOf.get(d.id) ?? [];
       if (mine.some((o) => o.state === 'draft')) throw new Refusal('A draft offer already exists');
       const letter = nextLetter(mine.map((o) => o.letter));
@@ -559,15 +613,17 @@ export async function recordOrderAction(_: Prev, fd: FormData): Promise<ActionRe
   const ref = str(fd, 'ref');
   return run(async () => {
     const v = await viewerWith('deal');
-    const i = z.object({ orderedOn: isoDay, customerRef: z.string().min(2, 'The customer’s order reference is required').max(60), project: z.string().regex(FORMATS.keystoneProject, 'Keystone project code: capitals, digits and dashes').nullable() })
-      .parse({ orderedOn: str(fd, 'orderedOn'), customerRef: str(fd, 'customerRef'), project: opt(fd, 'project')?.toUpperCase() ?? null });
+    const i = z.object({
+      orderedOn: isoDay, customerRef: z.string().min(2, 'The customer’s order reference is required').max(60), project: z.string().regex(FORMATS.keystoneProject, 'Keystone project code: capitals, digits and dashes').nullable(),
+      chrono: z.string().regex(FORMATS.chronoNumber, 'Project number: three capitals, a dash and the chrono number (ABC-123)').nullable(), neededOn: isoDay.nullable(),
+    }).parse({ orderedOn: str(fd, 'orderedOn'), customerRef: str(fd, 'customerRef'), project: opt(fd, 'project')?.toUpperCase() ?? null, chrono: opt(fd, 'chrono')?.toUpperCase() ?? null, neededOn: opt(fd, 'neededOn') });
     await tx(async (t, today) => {
       if (i.orderedOn > today) throw new Refusal('The order date is in the future');
       const w = await world(t, today);
       const d = dealFor(w, v, ref);
       const o = (w.offersOf.get(d.id) ?? []).find((x) => x.letter === str(fd, 'letter'));
       if (!o) throw new Refusal('Offer not found');
-      await recordOrder(t, w, o, actorOf(v), { orderedOn: i.orderedOn, customerOrderRef: i.customerRef, keystoneProject: i.project });
+      await recordOrder(t, w, o, actorOf(v), { orderedOn: i.orderedOn, customerOrderRef: i.customerRef, keystoneProject: i.project, chronoNumber: i.chrono, neededOn: i.neededOn });
     });
   }, [...dealPaths(ref), '/sold']);
 }
@@ -590,6 +646,26 @@ export async function amendAction(_: Prev, fd: FormData): Promise<ActionResult> 
   }, ['/sold', `/sold/${ref}`]);
 }
 
+/**
+ * Queues again the shipment request Vector refused (DMO-1), once the cause is corrected on Vector's side: the deal's team or the
+ * sales direction; the payload stays the one fixed at the order. The job sends it at its next run.
+ */
+export async function requeueShipmentRequestAction(ref: string): Promise<ActionResult> {
+  return run(async () => {
+    const v = await viewerWith('deal');
+    await tx(async (t, today) => {
+      const w = await world(t, today);
+      const versions = w.soldVersions.get(ref);
+      if (!versions) throw new Refusal('Sold configuration not found');
+      dealFor(w, v, w.dealBy.get(versions[0].dealId)!.ref);
+      const [m] = await t.select().from(outbox).where(and(eq(outbox.target, 'vector'), eq(outbox.objectRef, ref)));
+      if (!m || m.state !== 'refused') throw new Refusal('Only a shipment request refused by Vector is queued again');
+      await t.update(outbox).set({ state: 'pending', nextTryAt: null }).where(and(eq(outbox.id, m.id), eq(outbox.state, 'refused')));
+      await audit(t, v, { objectRef: ref, change: 'shipment request queued again for Vector', area: 'Connectors', reason: m.lastError });
+    });
+  }, ['/sold', `/sold/${ref}`]);
+}
+
 /** Links the Keystone project created from the sold configuration (once; contract K-10). */
 export async function linkProjectAction(_: Prev, fd: FormData): Promise<ActionResult> {
   const ref = str(fd, 'ref');
@@ -600,7 +676,8 @@ export async function linkProjectAction(_: Prev, fd: FormData): Promise<ActionRe
       const w = await world(t, today);
       const versions = w.soldVersions.get(ref);
       if (!versions) throw new Refusal('Sold configuration not found');
-      dealFor(w, v, w.dealBy.get(versions[0].dealId)!.ref);
+      const d = dealFor(w, v, w.dealBy.get(versions[0].dealId)!.ref);
+      if (d.kind === 'spare_parts') throw new Refusal('Spare parts have no Keystone project: they carry the project number of the chrono');
       if (versions.some((x) => x.keystoneProject)) throw new Refusal('The Keystone project is already linked');
       await t.update(soldConfigurations).set({ keystoneProject: project }).where(eq(soldConfigurations.ref, ref));
       await audit(t, v, { objectRef: ref, change: `Keystone project linked: ${project}`, area: 'Sold configurations' });
@@ -648,6 +725,7 @@ export async function createQuoteAction(_: Prev, fd: FormData): Promise<ActionRe
       const w = await world(t, today);
       const d = dealFor(w, v, i.deal);
       activeDeal(d);
+      if (d.kind === 'spare_parts') throw new Refusal('A spare-parts deal has no machine to quote an option for');
       const m = w.machineByCode.get(i.machine);
       if (!m) throw new Refusal('Unknown machine');
       const common = w.rows.questionnaireRows.find((q) => q.family === 'common' && q.state === 'published');

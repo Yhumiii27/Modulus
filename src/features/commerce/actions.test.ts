@@ -4,7 +4,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RoleKey } from '@/config/roles';
-import { auditEntries, dealLineOptions, dealLines, deals, offers, options, quoteRequests, soldConfigurations, users } from '@/server/db/schema';
+import { auditEntries, dealLineOptions, dealLines, dealParts, deals, offers, options, outbox, quoteRequests, soldConfigurations, users } from '@/server/db/schema';
 import { testDatabase, type TestDatabase } from '@/test/db';
 
 let t: TestDatabase;
@@ -39,7 +39,7 @@ describe('deals and offers', () => {
     actAs('sales', 'Julien Faure');
     expect(await A.createDealAction(null, fd({ saleCase: '1', customer: '', prospectName: 'X', prospectCountry: 'FR', site: 'Site X', need: 'Une unité' }))).toEqual({ ok: false, error: 'Case 1 comes from the machine need of an Arche CAPEX' });
     expect(await A.createDealAction(null, fd({ saleCase: '3', prospectName: 'Carrière Essai', prospectCountry: 'fr', site: 'Carrière Essai', need: 'Une unité fixe 40 t/h', origin: 'tender', probability: '40' }))).toEqual({ ok: true });
-    const [d] = await t.db.select().from(deals).where(eq(deals.ref, 'AF-2026-0052'));
+    const [d] = await t.db.select().from(deals).where(eq(deals.ref, 'AF-2026-0053'));
     expect(d).toMatchObject({ saleCase: 3, state: 'open', ownerName: 'Julien Faure', origin: 'tender' });
     ref = d.ref;
   });
@@ -95,6 +95,54 @@ describe('deals and offers', () => {
     const A = await import('./actions');
     actAs('sales', 'Julien Faure');
     expect(await A.updateDealAction(null, fd({ ref: 'AF-2026-0049', probability: '90', site: 'Site x', need: 'Une unité' }))).toEqual({ ok: false, error: 'Deal not found' });
+  });
+});
+
+describe('spare parts (DMO-1)', () => {
+  let ref = '';
+  it('a spare-parts deal: never case 1, part lines only, no machine line', async () => {
+    const A = await import('./actions');
+    actAs('sales', 'Hugo Lemaire');
+    expect(await A.createDealAction(null, fd({ kind: 'spare_parts', saleCase: '1', capexNeed: 'CPX-APM-2026-01/B01', prospectName: 'X', prospectCountry: 'FR', site: 'Site X', need: 'Pièces' })))
+      .toEqual({ ok: false, error: 'Spare parts are sold in case 2 or 3: case 1 answers the machine need of a CAPEX' });
+    const [veldspar] = await t.db.select().from((await import('@/server/db/schema')).customers).where(eq((await import('@/server/db/schema')).customers.code, 'VELDSPAR'));
+    expect(await A.createDealAction(null, fd({ kind: 'spare_parts', saleCase: '3', customer: veldspar.id, site: 'Carrière de Rietfontein', need: 'Pièces d’usure', probability: '80' }))).toEqual({ ok: true });
+    const [d] = await t.db.select().from(deals).where(and(eq(deals.kind, 'spare_parts'), eq(deals.need, 'Pièces d’usure')));
+    ref = d.ref;
+    expect(await A.saveLineAction(null, fd({ ref, machine: 'EMP-400', quantity: '1' }))).toEqual({ ok: false, error: 'A spare-parts deal has part lines, not machines' });
+    expect(await A.createOfferAction(null, fd({ ref }))).toEqual({ ok: false, error: 'Add a part line first' });
+    expect(await A.savePartAction(null, fd({ ref, article: 'ART-12', designation: 'Joint', quantity: '2', sale: '0.1' }))).toEqual({ ok: false, error: 'Article: ART- and six digits' });
+    expect(await A.savePartAction(null, fd({ ref, article: 'art-930101', designation: 'Garniture mécanique', quantity: '2', unit: 'u', sale: '0.6', weeks: '3' }))).toEqual({ ok: true });
+    expect(await A.savePartAction(null, fd({ ref, article: 'ART-930103', designation: 'Capteur de niveau', quantity: '1', unit: 'u', weeks: '4' }))).toEqual({ ok: true });
+    expect(await t.db.$count(dealParts, eq(dealParts.dealId, d.id))).toBe(2);
+  });
+
+  it('the offer needs every sale price; sent, it freezes the parts; the order needs the chrono number and queues the request to Vector', async () => {
+    const A = await import('./actions');
+    actAs('sales', 'Hugo Lemaire');
+    expect(await A.createOfferAction(null, fd({ ref, discount: '0', validity: '30', currency: 'EUR' }))).toEqual({ ok: true });
+    expect(await A.sendOfferAction(null, fd({ ref, letter: 'A' }))).toEqual({ ok: false, error: 'Every line needs a sale price before the offer is sent' });
+    expect(await A.savePartAction(null, fd({ ref, line: '2', article: 'ART-930103', designation: 'Capteur de niveau radar', quantity: '1', unit: 'u', sale: '0.95', weeks: '4' }))).toEqual({ ok: true });
+    expect(await A.sendOfferAction(null, fd({ ref, letter: 'A' }))).toEqual({ ok: true });
+    const [o] = await t.db.select().from(offers).innerJoin(deals, eq(deals.id, offers.dealId)).where(and(eq(deals.ref, ref), eq(offers.letter, 'A')));
+    expect(o.offers.content!.lines).toEqual([]);
+    expect(o.offers.content!.parts!.map((p) => [p.article, p.quantity, p.unitSaleKeur])).toEqual([['ART-930101', 2, 0.6], ['ART-930103', 1, 0.95]]);
+    expect(o.offers.totalSaleKeur).toBe(2.2);
+    expect(o.offers.leadWeeks).toBe(4);
+    expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-ESSAI-7' }))).toEqual({ ok: false, error: 'An order of spare parts needs the project number of the chrono' });
+    expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-ESSAI-7', chrono: 'VLD-113', project: 'HLT-026' })))
+      .toEqual({ ok: false, error: 'Spare parts have no Keystone project: give the project number of the chrono' });
+    expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-ESSAI-7', chrono: 'vld-113', neededOn: '2026-12-20' }))).toEqual({ ok: true });
+    const [d] = await t.db.select().from(deals).where(eq(deals.ref, ref));
+    const [cv] = await t.db.select().from(soldConfigurations).where(eq(soldConfigurations.dealId, d.id));
+    expect(cv).toMatchObject({ chronoNumber: 'VLD-113', neededOn: '2026-12-20', keystoneProject: null });
+    const [m] = await t.db.select().from(outbox).where(and(eq(outbox.target, 'vector'), eq(outbox.objectRef, cv.ref)));
+    expect(m).toMatchObject({ kind: 'shipment_request', state: 'pending', attempts: 0 });
+    expect(m.payload).toMatchObject({ sourceRef: `modulus:${cv.ref}`, origin: 'spare_part', modulusDeal: ref, modulusOffer: 'A', orderRef: 'PO-ESSAI-7', chronoNumber: 'VLD-113', neededOn: '2026-12-20' });
+    expect(JSON.stringify(m.payload)).not.toMatch(/Keur|sale|budget|price|prix/i);
+    expect(await A.amendAction(null, fd({ ref: cv.ref, line: '1', add: ['OPT-SRV-01'], reason: 'Essai' }))).toEqual({ ok: false, error: 'An order of spare parts has no amendment: open a new deal' });
+    expect(await A.linkProjectAction(null, fd({ ref: cv.ref, project: 'HLT-026' }))).toEqual({ ok: false, error: 'Spare parts have no Keystone project: they carry the project number of the chrono' });
+    expect(await A.requeueShipmentRequestAction(cv.ref)).toEqual({ ok: false, error: 'Only a shipment request refused by Vector is queued again' });
   });
 });
 

@@ -6,7 +6,7 @@ import { ActionButton, ActionForm, Folded } from '@/components/app/ActionForm';
 import { Field, Input, Select, Textarea } from '@norma/charte/ds/Field';
 import { useI18n } from '@/i18n/client';
 import {
-  ANSWER_TYPES, ANSWER_TYPE_LABEL, BUDGET_POSTS, BUDGET_POST_LABEL, CONDITION_OPS, CURRENCIES, DEAL_ORIGINS, DEAL_ORIGIN_LABEL, DELTA_OPS, DELTA_OP_LABEL, ESTIMATE_CLASSES,
+  ANSWER_TYPES, ANSWER_TYPE_LABEL, BUDGET_POSTS, BUDGET_POST_LABEL, CONDITION_OPS, CURRENCIES, DEAL_KINDS, DEAL_KIND_LABEL, DEAL_ORIGINS, DEAL_ORIGIN_LABEL, DELTA_OPS, DELTA_OP_LABEL, ESTIMATE_CLASSES,
   ESTIMATE_CLASS_LABEL, FEASIBILITIES, FEASIBILITY_LABEL, KNOWHOW_LEVELS, KNOWHOW_LEVEL_LABEL, LOSS_REASONS, LOSS_REASON_LABEL, OPTION_CATEGORIES, OPTION_CATEGORY_LABEL,
   QUESTION_THEMES, QUESTION_THEME_LABEL, RULE_KINDS, RULE_KIND_LABEL, SALE_CASE_LABEL, TEAM_ROLES, TEAM_ROLE_LABEL, UNITS, isHourPost,
 } from '@/domain/vocab';
@@ -257,6 +257,7 @@ export function NewDealForm({ customers, subsidiaries, primary, capexNeed, custo
   return (
     <Folded summary={capexNeed ? 'From an Arche need' : 'New deal'} variant={primary ? 'primary' : 'secondary'}>
       <ActionForm action={A.createDealAction} submit="Open the deal" done="Deal opened">
+        {!capexNeed && <L label="What the deal sells" hint="Spare parts: articles with a quantity; the order creates the shipment request in Vector (cases 2 and 3)"><Select name="kind" options={o(DEAL_KINDS, DEAL_KIND_LABEL)} /></L>}
         <L label="Sale case" hint="D-3: case 1 comes from an Arche CAPEX; in cases 2 and 3 the customer has no access to the group's tools">
           <Select name="saleCase" defaultValue={capexNeed ? '1' : '3'} options={([1, 2, 3] as const).map((c) => ({ value: String(c), label: t(SALE_CASE_LABEL[c]) }))} />
         </L>
@@ -326,6 +327,36 @@ export function LineForm({ dealRef, machines }: { dealRef: string; machines: Opt
   );
 }
 
+export interface PartDefaults { line: number; article: string; designation: string; quantity: number; unit: string; sale: number | null; weeks: number }
+
+/** A part line of a spare-parts deal (DMO-1): added, or changed when `d` is given. */
+export function PartForm({ dealRef, d }: { dealRef: string; d?: PartDefaults }) {
+  return (
+    <Folded summary={d ? 'Change' : 'Add a part'} variant={d ? 'ghost' : 'secondary'}>
+      <ActionForm action={A.savePartAction} submit={d ? 'Save' : 'Add the part'} done={d ? 'Part saved' : 'Part added'}>
+        <Hidden name="ref" value={dealRef} />
+        {d && <Hidden name="line" value={d.line} />}
+        <Row>
+          <L label="Article" hint="Keystone's code: ART- and six digits"><Input name="article" placeholder="ART-930101" defaultValue={d?.article} required /></L>
+          <L label="Designation"><Input name="designation" defaultValue={d?.designation} required /></L>
+        </Row>
+        <Row>
+          <L label="Quantity"><Input name="quantity" inputMode="decimal" defaultValue={d?.quantity ?? 1} required /></L>
+          <L label="Unit"><Select name="unit" defaultValue={d?.unit ?? 'u'} options={UNITS.map((u) => ({ value: u, label: u }))} /></L>
+        </Row>
+        <Row>
+          <L label="Unit sale price (k€)" hint="Sale price only: the budget comes from the last purchase price"><Input name="sale" inputMode="decimal" defaultValue={d?.sale ?? ''} /></L>
+          <L label="Lead time (weeks)"><Input name="weeks" inputMode="numeric" defaultValue={d?.weeks ?? 0} /></L>
+        </Row>
+      </ActionForm>
+    </Folded>
+  );
+}
+
+export function RemovePartButton({ dealRef, number }: { dealRef: string; number: number }) {
+  return <ActionButton run={A.removePartAction.bind(null, dealRef, number)} label="Remove the part" done="Part removed" variant="ghost" />;
+}
+
 export function RemoveLineButton({ dealRef, number }: { dealRef: string; number: number }) {
   return <ActionButton run={A.removeLineAction.bind(null, dealRef, number)} label="Remove the line" done="Line removed" variant="ghost" />;
 }
@@ -390,7 +421,7 @@ export function SendOfferForm({ dealRef, letter, currency }: { dealRef: string; 
   );
 }
 
-export function OrderForm({ dealRef, letters, today }: { dealRef: string; letters: string[]; today: string }) {
+export function OrderForm({ dealRef, letters, today, spareParts }: { dealRef: string; letters: string[]; today: string; spareParts?: boolean }) {
   return (
     <Folded summary="Record the order" variant="primary">
       <ActionForm action={A.recordOrderAction} submit="Record the order" done="Order recorded">
@@ -400,7 +431,12 @@ export function OrderForm({ dealRef, letters, today }: { dealRef: string; letter
           <L label="Order date"><Input name="orderedOn" type="date" defaultValue={today} required /></L>
           <L label="Customer's order reference"><Input name="customerRef" required /></L>
         </Row>
-        <L label="Keystone project" hint="Optional: Keystone creates it from the sold configuration"><Input name="project" /></L>
+        {spareParts ? (
+          <Row>
+            <L label="Project number (chrono)" hint="ABC-123: entered until Keystone reserves it (DK-3); never a Keystone project"><Input name="chrono" placeholder="ABC-123" required /></L>
+            <L label="Parts needed on"><Input name="neededOn" type="date" /></L>
+          </Row>
+        ) : <L label="Keystone project" hint="Optional: Keystone creates it from the sold configuration"><Input name="project" /></L>}
       </ActionForm>
     </Folded>
   );
@@ -425,6 +461,10 @@ export function AmendForm({ soldRef, lines }: { soldRef: string; lines: { number
       </ActionForm>
     </Folded>
   );
+}
+
+export function RequeueShipmentRequestButton({ soldRef }: { soldRef: string }) {
+  return <ActionButton run={A.requeueShipmentRequestAction.bind(null, soldRef)} label="Send to Vector again" done="Queued for Vector" variant="secondary" />;
 }
 
 export function LinkProjectForm({ soldRef }: { soldRef: string }) {

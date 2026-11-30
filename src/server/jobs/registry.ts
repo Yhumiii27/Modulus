@@ -1,5 +1,5 @@
 import 'server-only';
-// Modulus's scheduled jobs: the schema backup (when MODULUS_BACKUP_DIR is set), the outbox to Codex (simulated), and the daily schema declaration to Matrix (when
+// Modulus's scheduled jobs: the schema backup (when MODULUS_BACKUP_DIR is set), the outbox to Codex (simulated), the outbox to Vector (DMO-1), and the daily schema declaration to Matrix (when
 // MATRIX_URL or MATRIX_DECLARATIONS_DIR is set). Business jobs (reminders, late reviews, snapshots) come with their deliveries.
 import path from 'node:path';
 import { backupSchema } from '@/server/backup';
@@ -30,6 +30,17 @@ export function modulusJobs(h: PostgresHandle): Job[] {
         const { runOutbox } = await import('@/server/integrations/codex/outbox');
         const n = await runOutbox(h.db);
         return `${n} message${n === 1 ? '' : 's'} handled`;
+      },
+    },
+    {
+      // The shipment requests of the spare-parts orders to Vector (DMO-1): MODULUS_VECTOR simulation or api; off = they wait.
+      name: 'vector-outbox',
+      everyMin: 5,
+      enabled: !!cfg.database && cfg.vector.mode !== 'off',
+      async run() {
+        const { runVectorOutbox } = await import('@/server/integrations/vector/outbox');
+        const n = await runVectorOutbox(h.db, cfg.vector);
+        return `${n} shipment request${n === 1 ? '' : 's'} handled (${cfg.vector.mode})`;
       },
     },
     {

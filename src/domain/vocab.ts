@@ -103,6 +103,14 @@ export const SALE_CASE_LABEL: Record<SaleCase, string> = {
   3: 'Case 3 · direct customer',
 };
 
+/**
+ * What a deal sells (DMO-1, D-3 of Vector, 30 Nov 2026): standard machines configured with their options, or spare parts — articles
+ * ART-… with a quantity and a sale price, ordered then shipped by Vector (the order creates the shipment request).
+ */
+export const DEAL_KINDS = ['machines', 'spare_parts'] as const;
+export type DealKind = (typeof DEAL_KINDS)[number];
+export const DEAL_KIND_LABEL: Record<DealKind, string> = { machines: 'Machines', spare_parts: 'Spare parts' };
+
 export const DEAL_ORIGINS = ['customer_request', 'capex_need', 'tender', 'renewal'] as const;
 export type DealOrigin = (typeof DEAL_ORIGINS)[number];
 export const DEAL_ORIGIN_LABEL: Record<DealOrigin, string> = {
@@ -213,6 +221,10 @@ export const FORMATS = {
   characteristicKey: /^[a-z][a-z0-9_]{1,31}$/,
   keystoneProject: /^[A-Z0-9][A-Z0-9-]{1,31}$/,
   codexRef: /^[A-Z0-9][A-Z0-9._-]{2,63}$/,
+  /** A project number of the company's chrono (the same chrono as Keystone's projects, D-3 of Vector): three capitals, a dash, the number. */
+  chronoNumber: /^[A-Z]{3}-[0-9]{3,4}$/,
+  /** A shipment request of Vector (its reference as Vector returns it). */
+  vectorRequestRef: /^[A-Z0-9][A-Z0-9-]{2,31}$/,
 } as const;
 
 /** The same formats as PostgreSQL regular expressions (POSIX ERE, no lookahead). */

@@ -12,9 +12,9 @@ export const subsidiaryOptions = (w: ModulusWorld) => w.rows.customerRows.filter
 export const machineOptions = (w: ModulusWorld) =>
   [...w.rows.machineRows].sort((a, b) => a.code.localeCompare(b.code)).filter((m) => w.published(m.id)).map((m) => ({ value: m.code, label: `${m.code} · ${w.published(m.id)!.label}` }));
 
-/** Active deals the viewer may work on (its team, or the sales direction). */
+/** Active machines deals the viewer may work on (its team, or the sales direction); a spare-parts deal has no machine line. */
 export const dealOptions = (w: ModulusWorld, v: Viewer) =>
-  w.rows.dealRows.filter((d) => isActiveDeal(d.state) && canSeeDealPrices(v.roles, (w.membersOf.get(d.id) ?? []).some((m) => m.userId === v.userId)))
+  w.rows.dealRows.filter((d) => d.kind === 'machines' && isActiveDeal(d.state) && canSeeDealPrices(v.roles, (w.membersOf.get(d.id) ?? []).some((m) => m.userId === v.userId)))
     .sort((a, b) => b.ref.localeCompare(a.ref)).map((d) => ({ value: d.ref, label: `${d.ref} · ${w.customerBy.get(d.customerId)?.name ?? ''}` }));
 
 /** The questions of a request (common core + its family, in the versions it was opened with). */

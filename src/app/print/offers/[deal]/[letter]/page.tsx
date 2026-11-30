@@ -33,6 +33,7 @@ export default async function OfferPrint({ params }: { params: Promise<{ deal: s
             <tr key={`m${l.number}`}><Td><strong>{l.machine} v{l.version}</strong> · {l.label}</Td><Td numeric>{l.quantity}</Td><Td numeric>{fmtKeur(l.machineSaleKeur, lang)}</Td><Td numeric>{fmtKeur((l.machineSaleKeur ?? 0) * l.quantity, lang)}</Td></tr>,
             ...l.options.map((x) => <tr key={`${l.number}${x.code}`}><Td>{x.code} · {x.label}</Td><Td numeric>{l.quantity}</Td><Td numeric>{fmtKeur(x.saleKeur, lang)}</Td><Td numeric>{fmtKeur((x.saleKeur ?? 0) * l.quantity, lang)}</Td></tr>),
           ])}
+          {(c.parts ?? []).map((p) => <tr key={`p${p.number}`}><Td>{p.article} · {p.designation}</Td><Td numeric>{p.quantity} {p.unit}</Td><Td numeric>{fmtKeur(p.unitSaleKeur, lang)}</Td><Td numeric>{fmtKeur(Math.round((p.unitSaleKeur ?? 0) * p.quantity * 100) / 100, lang)}</Td></tr>)}
           {c.discountPct > 0 && <tr><Td>{t('Discount')} {c.discountPct} %</Td><Td /><Td /><Td numeric>−{fmtKeur(Math.round((c.grossSaleKeur - c.saleKeur) * 10) / 10, lang)}</Td></tr>}
           <tr className={s.sum}><Td>{t('Total excluding taxes')}</Td><Td /><Td /><Td numeric>{fmtKeur(c.saleKeur, lang)}{c.rate ? ` · ${Math.round(c.saleKeur * c.rate).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB')} k${c.currency}` : ''}</Td></tr>
         </tbody>

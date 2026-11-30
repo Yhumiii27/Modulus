@@ -113,7 +113,8 @@ export const PUB_CONFIGURATIONS_VENDUES = `SELECT c.ref                         
        c.created_at                                        AS maj_le
 FROM modulus.sold_configurations c
 JOIN modulus.deals d ON d.id = c.deal_id
-JOIN modulus.customers cu ON cu.id = d.customer_id`;
+JOIN modulus.customers cu ON cu.id = d.customer_id
+WHERE d.kind = 'machines'`;
 
 /**
  * modulus.pub_clients — the customer register of Modulus (answer D-16 of 30 Nov 2026: Modulus is the group's CRM and gives the
@@ -138,9 +139,55 @@ export const PUB_CLIENTS = `SELECT c.id,
        greatest(c.updated_at, (SELECT max(s.updated_at) FROM modulus.customer_sites s WHERE s.customer_id = c.id)) AS maj_le
 FROM modulus.customers c`;
 
+/**
+ * modulus.pub_commandes_pieces — the orders of spare parts (DMO-1, answer D-3 of Vector): one row per part of an order, with the
+ * order's facts repeated — deal, offer letter, sold configuration, customer's order reference, project number of the chrono,
+ * customer, delivery site, date of need, order date — and the article, its designation, quantity and unit. Read by Vector
+ * (link vector_app → lecture, asked of Matrix). **No price, no cost, no margin** (two prices never mixed): the part lines are
+ * read from the frozen content without their unit sale price and budget. `statut` follows the shipment request sent to
+ * Vector: commandee (waiting), demande_creee (created, `demande_vector_ref`), demande_refusee (refused by Vector, visible in
+ * Modulus until queued again).
+ */
+export const PUB_COMMANDES_PIECES = `SELECT d.ref                               AS affaire_ref,
+       o.letter                                            AS offre,
+       c.ref                                               AS commande_ref,
+       c.customer_order_ref                                AS ref_commande_client,
+       c.chrono_number                                     AS numero_projet,
+       cu.code                                             AS client_code,
+       cu.name                                             AS client,
+       s.code                                              AS site_livraison_code,
+       coalesce(s.name, d.delivery_site)                   AS site_livraison,
+       coalesce(s.country, cu.country)                     AS pays_livraison,
+       s.city                                              AS ville_livraison,
+       c.needed_on                                         AS date_souhaitee,
+       c.ordered_on                                        AS commandee_le,
+       (p.value ->> 'number')::int                         AS ligne,
+       p.value ->> 'article'                               AS article,
+       p.value ->> 'designation'                           AS designation,
+       (p.value ->> 'quantity')::numeric                   AS quantite,
+       p.value ->> 'unit'                                  AS unite,
+       CASE x.state WHEN 'sent' THEN 'demande_creee' WHEN 'refused' THEN 'demande_refusee' ELSE 'commandee' END AS statut,
+       CASE WHEN x.sent_via = 'api' THEN x.result_ref END  AS demande_vector_ref,
+       greatest(c.created_at, x.sent_at)                   AS maj_le
+FROM modulus.sold_configurations c
+JOIN modulus.deals d ON d.id = c.deal_id AND d.kind = 'spare_parts'
+JOIN modulus.offers o ON o.id = c.offer_id
+JOIN modulus.customers cu ON cu.id = d.customer_id
+LEFT JOIN modulus.customer_sites s ON s.id = d.customer_site_id
+LEFT JOIN modulus.outbox x ON x.target = 'vector' AND x.object_ref = c.ref
+CROSS JOIN LATERAL jsonb_array_elements(coalesce(c.content -> 'parts', '[]'::jsonb)) p
+WHERE c.version = 1`;
+
+/** Every column of modulus.pub_commandes_pieces, in order (a column is never removed nor renamed; a new one goes at the end). */
+export const PUB_COMMANDES_PIECES_COLUMNS = [
+  'affaire_ref', 'offre', 'commande_ref', 'ref_commande_client', 'numero_projet', 'client_code', 'client', 'site_livraison_code', 'site_livraison', 'pays_livraison',
+  'ville_livraison', 'date_souhaitee', 'commandee_le', 'ligne', 'article', 'designation', 'quantite', 'unite', 'statut', 'demande_vector_ref', 'maj_le',
+] as const;
+
 export const PUBLICATIONS = {
   pub_catalogue_machines: PUB_CATALOGUE_MACHINES, pub_catalogue_options: PUB_CATALOGUE_OPTIONS, pub_cotations: PUB_COTATIONS,
   pub_budgets_configurations: PUB_BUDGETS_CONFIGURATIONS, pub_configurations_vendues: PUB_CONFIGURATIONS_VENDUES, pub_clients: PUB_CLIENTS,
+  pub_commandes_pieces: PUB_COMMANDES_PIECES,
 } as const;
 
 /** Columns of keystone.pub_clients (contract D16 v1 + D21), in order: modulus.pub_clients starts with them. */

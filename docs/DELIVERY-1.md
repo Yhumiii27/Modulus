@@ -107,3 +107,31 @@ fictives. Crée donc des données pour une entreprise fictive. » (`docs/DECISIO
 
 Reste : la reprise unique de `keystone.pub_clients` (quand M-3 donne le lien de lecture), la lecture de `matrix.pub_filiales`
 pour contrôler le code de filiale, et les rappels de prochaines étapes (aujourd'hui une colonne et un indicateur).
+
+## 7. Lot du 30 novembre 2026 : pièces de rechange et Vector (DMO-1)
+
+Demande DMO-1 de Vector (`REQUESTS.md`), traitée avec le « validé » du propriétaire du 30 nov. 2026. Branche `claude/dmo1`.
+
+- **Affaire de pièces de rechange** : `deals.kind` (`machines` | `spare_parts`, cas 2 ou 3), lignes de pièces `deal_parts`
+  (article `ART-…`, désignation, quantité, unité, prix de vente unitaire, délai ; migration générée
+  `0004_spare_parts_and_vector_outbox`). Le budget d'une pièce est calculé du dernier prix d'achat (jamais saisi, DMO-1-d).
+  L'offre les fige à l'envoi (`FrozenConfiguration.parts`), mêmes revue et envoi ; la commande porte le numéro de projet du
+  chrono et la date de besoin (`sold_configurations.chrono_number`, `needed_on` ; jamais avec un projet Keystone), pas
+  d'avenant (DMO-1-c). Écrans : choix « Ce que vend l'affaire » à l'ouverture, table des pièces de l'affaire (panneaux
+  « Ajouter une pièce », « Modifier »), commande avec le numéro du chrono, configuration vendue avec l'état de la demande à Vector.
+- **Publication** `modulus.pub_commandes_pieces` (`PUB_COMMANDES_PIECES`, testée : une ligne par article, sans prix ni coût) ;
+  `pub_configurations_vendues` ne publie plus que les affaires de machines. Demande M-4 à Matrix (brouillon).
+- **File d'envoi vers Vector** : à la commande, dans la même transaction, une ligne `outbox` (cible `vector`, contenu figé
+  `ShipmentRequestPayload` de `src/domain/spare-parts.ts`, sans prix) ; colonnes `attempts`, `next_try_at`, `last_error`,
+  `sent_via`, état `refused`. Tâche `vector-outbox` (toutes les 5 min, `src/server/integrations/vector/outbox.ts`) selon
+  `MODULUS_VECTOR` : `off` (défaut, la demande attend), `simulation` (réf. `SIM-<CV>`, rien ne sort), `api`
+  (`POST <VECTOR_API_URL>/api/v1/shipment-requests`, `VECTOR_API_TOKEN` et / ou `VECTOR_API_SECRET`, `Idempotency-Key`) ; 5xx,
+  408, 429 ou pas de réponse : reprise à 5, 15, 60, 240 min puis toutes les 12 h ; 4xx : refusée, visible avec la réponse de
+  Vector, « Renvoyer à Vector » par l'équipe de l'affaire. Vector n'a pas encore ce point d'entrée : demande DV-1 (brouillon).
+- **Démonstration** : affaire `AF-2026-0052` de Veldspar Quarries (trois pièces, offre A envoyée, commandée le 20 nov. 2026,
+  chrono `VLD-112`), sa demande à Vector en file.
+- Tests : `src/domain/spare-parts.test.ts`, `src/server/integrations/vector/outbox.test.ts`, bloc « spare parts (DMO-1) » de
+  `src/features/commerce/actions.test.ts`, publication et configuration.
+
+Reste : M-4 (Matrix) et DV-1 (Vector) à envoyer après « validé » ; la réservation du numéro du chrono par Keystone (DK-3) quand
+elle existera (DMO-1-a).
