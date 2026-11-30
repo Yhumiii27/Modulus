@@ -63,7 +63,7 @@ async function main(): Promise<void> {
   check((await get('/customers?filter=prospect', 'sales')).body.includes('Nordhaven Mining'), 'the prospects are listed');
   for (const tab of ['', '?tab=deals', '?tab=contacts', '?tab=activity', '?tab=journal']) {
     const r = await get(`/customers/BOR${tab}`, 'sales');
-    check(r.status === 200 && r.body.includes('Borélia Explosifs'), `the customer sheet ${tab || '(overview)'} opens`);
+    check(r.status === 200 && r.body.includes('Borélia Industries'), `the customer sheet ${tab || '(overview)'} opens`);
   }
   check((await get('/customers/BOR?tab=contacts', 'sales')).body.includes('me.gagnon@borelia.example'), 'an account manager sees the professional contacts');
   check(!(await get('/customers/BOR?tab=contacts', 'reader')).body.includes('me.gagnon@borelia.example'), 'a reader does not see the contacts');
