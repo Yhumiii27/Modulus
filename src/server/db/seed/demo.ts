@@ -1,6 +1,6 @@
 // Demonstration data set of the beta — entirely fictitious (owner, 30 Nov 2026: « La beta ne doit avoir que des données
-// fictives. Crée donc des données pour une entreprise fictive. »; docs/DONNEES.md § « Jeu de démonstration »): a fictitious group
-// of explosives producers and its equipment business — machine types EMP, MEMU, SPUR, six standard machines, eleven catalogue
+// fictives. Crée donc des données pour une entreprise fictive. »; docs/DONNEES.md § « Jeu de démonstration »): the fictitious group
+// Orvane Industries (an industrial group that designs and installs production units) and its equipment business — machine types EMP, MEMU, SPUR, six standard machines, eleven catalogue
 // options with their rules and BOM deltas, budgets and dated price lists; the customer register of ./crm-demo.ts (subsidiaries,
 // mining sites, direct customers, prospects, sites, professional contacts, activity log); deals of the three sale cases (D-3),
 // offers sent through the same rules as the application (src/server/commerce/core.ts), sold configurations linked to the
@@ -159,10 +159,10 @@ const FAMILIES: { family: string; label: string; questions: QuestionSeed[]; draf
 
 /** Answers of DC-2026-0017 (common core + EMP × automation). */
 const DC17: Record<string, string> = {
-  'Que doit faire l’option ?': 'Doser un additif de fluidité au démarrage, quand la température de la matrice est sous 5 °C, pendant les 20 premières minutes.',
+  'Que doit faire l’option ?': 'Doser un additif de fluidité au démarrage, quand la température du produit est sous 5 °C, pendant les 20 premières minutes.',
   'Quel problème résout-elle ?': 'Les démarrages d’hiver sont lents (45 min de préchauffage) et la première tonne est souvent rebutée.',
   'Que se passe-t-il aujourd’hui sans elle ?': 'Préchauffage manuel au poste de commande, ajout d’additif au seau.',
-  'Produit traité et état': 'émulsion',
+  'Produit traité et état': 'liquide',
   'Cadence visée': '20',
   'Précision attendue': '2',
   'Critères d’acceptation': 'Première tonne conforme dès 10 min après démarrage à 0 °C ; dosage tracé dans la supervision.',
@@ -171,7 +171,7 @@ const DC17: Record<string, string> = {
   'Zone ATEX': 'non',
   'Utilités disponibles': 'Air 6 bar, 400 V triphasé',
   'Normes du client à respecter': 'Règles HSE de la filiale (référence Codex CDX-HSE-2025-0102)',
-  'Machines amont / aval': 'Cuves de nitrate (amont), chargement camion (aval)',
+  'Machines amont / aval': 'Cuves de matière première (amont), chargement camion (aval)',
   'Automatisme et protocole': 'Profinet',
   'Date souhaitée': 'avec la machine (juin 2027)',
   'Budget envisagé': '40',
@@ -179,7 +179,7 @@ const DC17: Record<string, string> = {
   'Plans, photos, cahier des charges (Codex)': 'CDX-PLN-2026-0412 · plan d’implantation ; CDX-PHO-2026-0088 · photos du poste actuel',
   'Marque et modèle de l’automate du site': 'Automate de la gamme du fournisseur habituel (série 1500)',
   'Protocole de l’automate client': 'Profinet',
-  'Données à échanger (liste)': 'Température matrice, débit additif, alarmes',
+  'Données à échanger (liste)': 'Température produit, débit additif, alarmes',
   'Dosage : plage et précision': '0,5 à 3 kg/t · ± 2 %',
   'Armoire en local climatisé ?': 'oui',
   'Arrêt d’urgence câblé vers le client ?': 'oui',
@@ -374,10 +374,10 @@ export async function seedDemo(tx: Tx): Promise<void> {
   await order(o1.id, '2024-05-15', 'Julien Faure', 'BC-AUS-2024-031', 'ALP-021');
 
   const d2 = await deal({ ref: 'AF-2024-0015', cas: 1, customer: 'ELA', site: 'Usine Lagune-1', place: 'LAGUNE-1', origin: 'customer_request', owner: 'Julien Faure', need: 'Une unité fixe 40 t/h, démarrages d’hiver à améliorer.', prob: 60, created: '2024-10-01', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
-  const r31 = await quote({ ref: 'DC-2025-0031', title: 'Préchauffage de l’émulsion au démarrage', deal: 'AF-2024-0015', machine: 'EMP-400', cat: 'automation', cls: 'quote', received: '2025-01-13', by: 'Camille Arnaud', answers: { 'Que doit faire l’option ?': 'Préchauffer la matrice avant le démarrage.', 'Quel problème résout-elle ?': 'Démarrages lents en hiver.' }, family: 'EMP:automation' });
+  const r31 = await quote({ ref: 'DC-2025-0031', title: 'Préchauffage du produit au démarrage', deal: 'AF-2024-0015', machine: 'EMP-400', cat: 'automation', cls: 'quote', received: '2025-01-13', by: 'Camille Arnaud', answers: { 'Que doit faire l’option ?': 'Préchauffer le produit avant le démarrage.', 'Quel problème résout-elle ?': 'Démarrages lents en hiver.' }, family: 'EMP:automation' });
   await qualify(r31, 'feasible', 'Faisable avec un réchauffeur en ligne.', 'never', '2025-01-15');
   await estimate(r31, { m: 18, s: 2, eh: 60, wh: 70, sh: 20, x: 1, sale: 40, weeks: 3, assumptions: 'Alimentation 400 V disponible.', deltas: [['ART-920010', 'Réchauffeur en ligne 30 kW', 1, 'u'], ['ART-920020', 'Calorifuge de tuyauterie', 1, 'lot']] });
-  await answer(r31, 'DC-2025-0031', 'Préchauffage émulsion', 'automation', 'EMP-400', '2025-01-30', 3);
+  await answer(r31, 'DC-2025-0031', 'Préchauffage produit', 'automation', 'EMP-400', '2025-01-30', 3);
   await tx.insert(optionMachines).values({ optionId: optionId['SPE-2025-0031'], machineId: machineId['EMP-200'] });
   await line(d2, 1, 'EMP-400 v1', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SEC-02', 'OPT-CAP-01', 'SPE-2025-0031']);
   const o2 = await offer(d2, 'A', { created: '2025-02-03' });
@@ -472,11 +472,11 @@ export async function seedDemo(tx: Tx): Promise<void> {
   void o42b;
   await tx.update(deals).set({ state: 'quoting' }).where(eq(deals.id, d42));
   const r17 = await quote({ ref: 'DC-2026-0017', title: 'Dosage d’additif pour démarrage à froid', deal: 'AF-2026-0042', capex: 'CPX-BOR-2026-01/B01', machine: 'EMP-200', cat: 'automation', cls: 'quote', received: '2026-11-03', by: 'Camille Arnaud', family: 'EMP:automation', answers: DC17 });
-  await qualify(r17, 'feasible', 'Faisable avec le doseur de la gamme additifs ; essai en atelier conseillé. Proche du préchauffage émulsion livré en 2025.', 'never', '2026-11-10');
-  await estimate(r17, { m: 14, s: 0, eh: 80, wh: 60, sh: 16, x: 1, sale: 38, weeks: 4, assumptions: 'Automate du site compatible Profinet. Additif fourni par la filiale. Pas de zone ATEX.', deltas: [['ART-910330', 'Doseur volumétrique additif 0,5–3 kg/t', 1, 'u'], ['ART-910902', 'Cuve additif calorifugée 1 m³', 1, 'u'], ['ART-910508', 'Sonde de température matrice', 2, 'u']] });
+  await qualify(r17, 'feasible', 'Faisable avec le doseur de la gamme additifs ; essai en atelier conseillé. Proche du préchauffage produit livré en 2025.', 'never', '2026-11-10');
+  await estimate(r17, { m: 14, s: 0, eh: 80, wh: 60, sh: 16, x: 1, sale: 38, weeks: 4, assumptions: 'Automate du site compatible Profinet. Additif fourni par la filiale. Pas de zone ATEX.', deltas: [['ART-910330', 'Doseur volumétrique additif 0,5–3 kg/t', 1, 'u'], ['ART-910902', 'Cuve additif calorifugée 1 m³', 1, 'u'], ['ART-910508', 'Sonde de température produit', 2, 'u']] });
   for (const [name, body, on] of [
     ['Marc Lenoir', 'Qualifiée faisable. Question au demandeur : l’additif est-il fourni par la filiale ou par le groupe ?', '2026-11-10'],
-    ['Borélia Explosifs (via Arche)', 'Fourni par la filiale, livré en IBC de 1 m³.', '2026-11-12'],
+    ['Borélia Industries (via Arche)', 'Fourni par la filiale, livré en IBC de 1 m³.', '2026-11-12'],
     ['Camille Arnaud', 'Chiffrage en cours, réponse prévue le 24 nov. (classe devis).', '2026-11-21'],
   ] as const) await tx.insert(quoteMessages).values({ requestId: r17, authorName: name, body, createdAt: at(on, 10) });
 
@@ -486,13 +486,13 @@ export async function seedDemo(tx: Tx): Promise<void> {
   await offer(d49, 'A', { created: '2026-11-18' });
   await tx.update(deals).set({ state: 'quoting' }).where(eq(deals.id, d49));
   const r21 = await quote({ ref: 'DC-2026-0021', title: 'Double alimentation électrique secourue', deal: 'AF-2026-0049', machine: 'EMP-200', cat: 'safety', cls: 'quote', received: '2026-11-20', by: 'Marc Lenoir',
-    answers: { 'Que doit faire l’option ?': 'Basculer sur une seconde alimentation en cas de coupure.', 'Quel problème résout-elle ?': 'Coupures fréquentes du réseau de la mine.', 'Produit traité et état': 'émulsion', 'Cadence visée': '20', 'Critères d’acceptation': 'Bascule sans arrêt de production.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '+10 °C / +48 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'sept. 2027' } });
+    answers: { 'Que doit faire l’option ?': 'Basculer sur une seconde alimentation en cas de coupure.', 'Quel problème résout-elle ?': 'Coupures fréquentes du réseau de la mine.', 'Produit traité et état': 'liquide', 'Cadence visée': '20', 'Critères d’acceptation': 'Bascule sans arrêt de production.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '+10 °C / +48 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'sept. 2027' } });
   void r21;
 
   const d47 = await deal({ ref: 'AF-2026-0047', cas: 1, customer: 'ELA', capex: 'CPX-ELA-2026-01/B02', site: 'Gisement Lagune-Nord', place: 'LAGUNE-NORD', origin: 'capex_need', owner: 'Julien Faure', wished: 'déc. 2027', need: 'Deux unités mobiles grande capacité pour le gisement Lagune-Nord.', prob: 30, created: '2026-11-10', team: [['Marc Lenoir', 'engineering']] });
   await line(d47, 1, 'MEMU-80 v1', 2, ['OPT-AUT-01']);
   await quote({ ref: 'DC-2026-0019', title: 'Benne de transfert grande capacité', deal: 'AF-2026-0047', capex: 'CPX-ELA-2026-01/B02', machine: 'MEMU-80', cat: 'capacity', cls: 'indicative', received: '2026-11-13', by: 'Marc Lenoir', family: 'MEMU:capacity',
-    answers: { 'Que doit faire l’option ?': 'Transférer 3 t de nitrate entre deux tournées.', 'Quel problème résout-elle ?': 'Trop d’allers-retours au dépôt.', 'Produit traité et état': 'poudre', 'Cadence visée': '8', 'Critères d’acceptation': 'Transfert en moins de 10 min.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '0 °C / +40 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'déc. 2027', 'Charge utile visée': '8' } });
+    answers: { 'Que doit faire l’option ?': 'Transférer 3 t de matière première entre deux tournées.', 'Quel problème résout-elle ?': 'Trop d’allers-retours au dépôt.', 'Produit traité et état': 'poudre', 'Cadence visée': '8', 'Critères d’acceptation': 'Transfert en moins de 10 min.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '0 °C / +40 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'déc. 2027', 'Charge utile visée': '8' } });
 
   const d38 = await deal({ ref: 'AF-2026-0038', cas: 2, customer: 'MINE-KOPANO', inter: 'KWE', site: 'Mine de Kopano, zone B', place: 'ZONE-B', origin: 'tender', owner: 'Inès Barbier', wished: 'mars 2027', need: 'Appel d’offres : une unité fixe 40 t/h, liaison avec le SCADA du site.', prob: 50, created: '2026-09-01', team: [['Camille Arnaud', 'estimator']] });
   await line(d38, 1, 'EMP-400 v2', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SRV-01']);
@@ -514,7 +514,7 @@ export async function seedDemo(tx: Tx): Promise<void> {
   await line(d29, 1, 'MEMU-50 v2', 1, ['OPT-SRV-02']);
   await tx.update(deals).set({ state: 'abandoned', probability: 0, lossReason: 'project_abandoned', lossNote: 'CAPEX arrêté en G1' }).where(eq(deals.id, d29));
 
-  const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'VOLTA-TIR', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
+  const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'VOLTA-PROC', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
   await line(d51, 1, 'EMP-200 v3', 1, []);
 
   // The activity log (./crm-demo.ts), after the deals it names.

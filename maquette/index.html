@@ -849,7 +849,7 @@ const KCOLS = [
   { code: 'OPT-AUT-01', label: 'Supervision à distance', cat: 'automatisme' },
   { code: 'OPT-AUT-02', label: 'Profinet', cat: 'automatisme' },
   { code: 'OPT-AUT-03', label: 'Modbus TCP', cat: 'automatisme' },
-  { code: 'SPE-PRECH', label: 'Préchauffage émulsion', cat: 'automatisme', spec: true },
+  { code: 'SPE-PRECH', label: 'Préchauffage produit', cat: 'automatisme', spec: true },
   { code: 'DC-2026-0017', label: 'Additif démarrage à froid', cat: 'automatisme', spec: true },
   { code: 'OPT-SEC-01', label: 'Détection incendie', cat: 'securite' },
   { code: 'OPT-ENV-01', label: 'Grand froid −30 °C', cat: 'environnement' },
@@ -886,7 +886,7 @@ const QTRONC = [
   { theme: 'Besoin', q: 'Que doit faire l’option ?', type: 'texte', req: true },
   { theme: 'Besoin', q: 'Quel problème résout-elle ?', type: 'texte', req: true },
   { theme: 'Besoin', q: 'Que se passe-t-il aujourd’hui sans elle ?', type: 'texte', req: false },
-  { theme: 'Produit', q: 'Produit traité et état', type: 'choix', ch: 'liquide · émulsion · poudre · pièces · autre', req: true },
+  { theme: 'Produit', q: 'Produit traité et état', type: 'choix', ch: 'liquide · pâte · poudre · pièces · autre', req: true },
   { theme: 'Produit', q: 'Cadence visée', type: 'nombre', unit: 't/h', req: true },
   { theme: 'Performances', q: 'Précision attendue', type: 'nombre', unit: '%', req: false },
   { theme: 'Performances', q: 'Critères d’acceptation', type: 'texte', req: true },
@@ -914,10 +914,10 @@ const QEMPAUT = [
 
 /* Réponses de la demande DC-2026-0017 */
 const DC17_ANSWERS = {
-  'Que doit faire l’option ?': 'Doser un additif de fluidité au démarrage, quand la température de la matrice est sous 5 °C, pendant les 20 premières minutes.',
+  'Que doit faire l’option ?': 'Doser un additif de fluidité au démarrage, quand la température du produit est sous 5 °C, pendant les 20 premières minutes.',
   'Quel problème résout-elle ?': 'Les démarrages d’hiver sont lents (45 min de préchauffage) et la première tonne est souvent rebutée.',
   'Que se passe-t-il aujourd’hui sans elle ?': 'Préchauffage manuel au poste de commande, ajout d’additif au seau.',
-  'Produit traité et état': 'émulsion',
+  'Produit traité et état': 'liquide',
   'Cadence visée': '20 t/h',
   'Précision attendue': '± 2 %',
   'Critères d’acceptation': 'Première tonne conforme dès 10 min après démarrage à 0 °C ; dosage tracé dans la supervision.',
@@ -927,7 +927,7 @@ const DC17_ANSWERS = {
   'Utilités disponibles': 'Air 6 bar, 400 V triphasé',
   'Normes du client à respecter': 'Règles HSE de la filiale (référence Codex CDX-HSE-2025-0102)',
   'Exigences HSE particulières': '',
-  'Machines amont / aval': 'Cuves de nitrate (amont), chargement camion (aval)',
+  'Machines amont / aval': 'Cuves de matière première (amont), chargement camion (aval)',
   'Automatisme et protocole': 'Profinet',
   'Date souhaitée': 'avec la machine (juin 2027)',
   'Budget envisagé': '40 k€',
@@ -935,7 +935,7 @@ const DC17_ANSWERS = {
   'Plans, photos, cahier des charges (Codex)': 'CDX-PLN-2026-0412 · plan d’implantation ; CDX-PHO-2026-0088 · photos du poste actuel',
   'Marque et modèle de l’automate du site': 'Automate de la gamme du fournisseur habituel (série 1500)',
   'Protocole de l’automate client': 'Profinet',
-  'Données à échanger (liste)': 'Température matrice, débit additif, alarmes',
+  'Données à échanger (liste)': 'Température produit, débit additif, alarmes',
   'Dosage : plage et précision': '0,5 à 3 kg/t · ± 2 %',
   'Armoire en local climatisé ?': 'oui',
   'Arrêt d’urgence câblé vers le client ?': 'oui',
@@ -1078,7 +1078,7 @@ function vHome() {
         <tr class="click" data-href="#/affaires/AF-2026-0042"><td><div class="cell-stack"><a class="id" href="#/affaires/AF-2026-0042">AF-2026-0042</a><small>Filiale Exemple Nord · cas 1</small></div></td><td>B</td><td class="r num">${ke(2431)}</td><td class="small">> 150 k€ · option « jamais fait »</td></tr>
         <tr class="click" data-href="#/affaires/AF-2026-0049"><td><div class="cell-stack"><a class="id" href="#/affaires/AF-2026-0049">AF-2026-0049</a><small>Mine Exemple Sahel · cas 2</small></div></td><td>A</td><td class="r num">${ke(1960)}</td><td class="small">> 150 k€</td></tr>`))}
       ${card('Savoir-faire : à traiter', `
-        ${callout('<b>Préchauffage émulsion</b> (spécifique) vendu 2 fois, écart moyen +8 % : à proposer au catalogue (D-12).', 'accent', 'lightbulb')}
+        ${callout('<b>Préchauffage produit</b> (spécifique) vendu 2 fois, écart moyen +8 % : à proposer au catalogue (D-12).', 'accent', 'lightbulb')}
         ${callout('<b>OPT-CNF-01 Cabine climatisée</b> marquée « à éviter » (écart +34 % sur PRJ-DEMO-087).', '', 'prohibit')}
         ${callout('<b>OPT-AUT-03 Modbus TCP</b> : chiffrée 3 fois, jamais vendue depuis 24 mois.', '', 'clock')}
         <div><a class="btn btn-ghost" href="#/savoir-faire">${I('arrow-right', 14)}Ouvrir la carte du savoir-faire</a></div>`)}
@@ -1384,10 +1384,10 @@ function vCotation(id) {
         <div class="field"><label>Décision</label>${`<div class="segc" role="group">${['faisable', 'à étudier', 'refusée'].map((v, i) => `<button class="opt ${i === 0 ? 'on' : ''}" ${canQ ? `data-toast="Qualification « ${v} » — maquette"` : 'disabled'}>${v}</button>`).join('')}</div>`}</div>
         <dl class="kv" style="margin-top:6px"><dt>Niveau de savoir-faire proposé</dt><dd>${lvl('jamais')} <span class="small muted">aucune trace pour cette option sur EMP</span></dd>
         <dt>Qualifiée par</dt><dd>Marc Lenoir · 10 nov. 2026</dd>
-        <dt>Motif / remarque</dt><dd class="typed">Faisable avec le doseur de la gamme additifs ; essai en atelier conseillé. Proche du préchauffage émulsion livré en 2025.</dd></dl>
+        <dt>Motif / remarque</dt><dd class="typed">Faisable avec le doseur de la gamme additifs ; essai en atelier conseillé. Proche du préchauffage produit livré en 2025.</dd></dl>
         ${canQ ? '' : `<div class="small muted">${I('lock', 13)} Qualification réservée à l’ingénierie (Marc Lenoir).</div>`}`, { sub: 'faisable / à étudier / refusée (motif)' })}
       ${card('Cas proches', table('<th>Référence</th><th>Ce que c’est</th><th>Niveau</th><th class="r">Réel / budget</th>', `
-        <tr><td><a class="id" href="#/ventes/CV-2025-0011">SPE-PRECH</a><div class="small muted">AF-2025-0019 · PRJ-DEMO-087</div></td><td class="small">Préchauffage émulsion (spécifique), EMP-200, livré</td><td>${lvl('fait', true)}</td>${costCell('+14 %')}</tr>
+        <tr><td><a class="id" href="#/ventes/CV-2025-0011">SPE-PRECH</a><div class="small muted">AF-2025-0019 · PRJ-DEMO-087</div></td><td class="small">Préchauffage produit (spécifique), EMP-200, livré</td><td>${lvl('fait', true)}</td>${costCell('+14 %')}</tr>
         <tr><td><span class="id">OPT-ENV-01</span><div class="small muted">catalogue</div></td><td class="small">Kit grand froid −30 °C, 2 livraisons</td><td>${lvl('fait', true)}</td>${costCell('+6 %')}</tr>
         <tr><td><span class="id">DC-2025-0044</span><div class="small muted">AF-2025-0033 · perdue</div></td><td class="small">Dosage d’additif en continu, MEMU-50, chiffré 31 k€</td><td>${lvl('chiffre', true)}</td><td class="r muted">—</td></tr>`), { sub: 'Même catégorie, mêmes caractéristiques, mots du besoin · avec leur coût réel et leurs pièges' })}
     </div>`;
@@ -1396,7 +1396,7 @@ function vCotation(id) {
       ${card('BOM delta', table('<th>Op.</th><th>Article</th><th>Désignation</th><th class="r">Qté</th>', `
         <tr><td>${tag('ajoute', 'accent')}</td><td class="id">ART-210330</td><td>Doseur volumétrique additif 0,5–3 kg/t</td><td class="r num">1 u</td></tr>
         <tr><td>${tag('ajoute', 'accent')}</td><td class="id">ART-100902</td><td>Cuve additif calorifugée 1 m³</td><td class="r num">1 u</td></tr>
-        <tr><td>${tag('ajoute', 'accent')}</td><td class="id">ART-300508</td><td>Sonde de température matrice</td><td class="r num">2 u</td></tr>
+        <tr><td>${tag('ajoute', 'accent')}</td><td class="id">ART-300508</td><td>Sonde de température produit</td><td class="r num">2 u</td></tr>
         <tr><td>${tag('ajoute', 'accent')}</td><td class="id">—</td><td class="muted">Programme automate (heures d’ingénierie)</td><td class="r num">—</td></tr>`))}
       ${card('Prix et délai', `<dl class="kv">
         <dt>Budget par poste</dt><dd><span class="cost">matière 14 k€ · sous-traitance 0 · ingénierie 80 h (6,8 k€) · atelier 60 h (3,6 k€) · chantier 16 h (1,2 k€) · frais 1 k€ → <b>26,6 k€</b></span>${hiddenCost()}</dd>
@@ -1441,7 +1441,7 @@ function vVente(id) {
   const facts = `<dl class="kv"><dt>Affaire</dt><dd>${s.deal} · ${s.client} · cas ${s.cas}</dd><dt>Commande</dt><dd>${s.order} · réf. client ${fb ? 'BC-FEN-2025-118' : 'CMD-CD-2026-07'} · offre retenue ${fb ? 'B' : 'A'}</dd><dt>Projet Keystone</dt><dd><a href="#" data-toast="Ouverture du projet dans Keystone (lien profond) — maquette">${s.project}</a> · ${s.projState}</dd>${s.cas === 1 ? '<dt>Arche</dt><dd>commande = G2 Go du CAPEX ; Arche lit l’état « commandée »</dd>' : ''}</dl>`;
   if (T.cur === 'v1' || T.cur === 'v2') {
     const isV2 = T.cur === 'v2';
-    const rows = fb ? [['EMP-200 v2', 1, 900, 640, 'catalogue'], ['OPT-AUT-01 Supervision à distance', 1, 45, 29, 'catalogue'], ['OPT-ENV-01 Kit grand froid', 1, 70, 52, 'catalogue'], ['OPT-CNF-01 Cabine climatisée', 1, 28, 19, 'catalogue'], ['Préchauffage émulsion (DC-2025-0031)', 1, 40, 28, 'spécifique']]
+    const rows = fb ? [['EMP-200 v2', 1, 900, 640, 'catalogue'], ['OPT-AUT-01 Supervision à distance', 1, 45, 29, 'catalogue'], ['OPT-ENV-01 Kit grand froid', 1, 70, 52, 'catalogue'], ['OPT-CNF-01 Cabine climatisée', 1, 28, 19, 'catalogue'], ['Préchauffage produit (DC-2025-0031)', 1, 40, 28, 'spécifique']]
       : s.id === 'CV-2026-0008' ? [['SPUR-30 v1', 2, 250, 175, 'catalogue'], ...(isV2 ? [['Kit d’insonorisation 75 dB(A) (DC-2026-0014)', 2, 38, 27, 'spécifique']] : [])]
         : [['MEMU-50 v2', 2, 450, 320, 'catalogue'], ['OPT-AUT-01 Supervision à distance', 2, 45, 29, 'catalogue']];
     const tot = rows.reduce((a, r) => a + r[1] * r[2], 0); const totb = rows.reduce((a, r) => a + r[1] * r[3], 0);
@@ -1452,7 +1452,7 @@ function vVente(id) {
     body = fb ? `${callout('Retour publié par Keystone à la clôture du projet (30 sept. 2026) ; mise à jour attendue à la fin de la garantie (D-9).', 'outlined', 'arrows-left-right')}
       <div class="grid2">${card('Coût réel vs budget par poste', `<div class="cost">${table('<th>Poste</th><th class="r">Budget</th><th class="r">Réel</th><th class="r">Écart</th>', [['Matière', 452, 488], ['Sous-traitance', 78, 81], ['Heures d’ingénierie', 62, 74], ['Heures d’atelier', 102, 109], ['Heures de chantier', 52, 66], ['Frais', 22, 24]].map(([p, b, r]) => `<tr><td>${p}</td><td class="r num">${ke(b)}</td><td class="r num">${ke(r)}</td><td class="r num">+${pct(((r - b) / b) * 100)}</td></tr>`).join('') + `<tr class="sum"><td>Total</td><td class="r num">${ke(768)}</td><td class="r num">${ke(842)}</td><td class="r num">+${pct(9.6)}</td></tr>`)}</div><div class="nocost callout accent">${I('lock', 15)}<div>Coûts réels et écarts réservés aux chiffreurs et aux directions (D-15).</div></div>`)}
         ${card('Heures réelles', table('<th>Heures</th><th class="r">Prévues</th><th class="r">Réelles</th>', [['Ingénierie', 730, 870], ['Atelier', 1700, 1820], ['Chantier', 690, 880]].map(([a, b, c]) => `<tr><td>${a}</td><td class="r num">${nf(b)} h</td><td class="r num">${nf(c)} h</td></tr>`).join('')))}</div>
-      <div class="grid2">${card('Options réellement livrées', table('<th>Option</th><th>Livrée</th><th class="r">Écart réel / budget</th><th>Savoir-faire</th>', [['OPT-AUT-01 Supervision à distance', true, '+3 %', 'maitrise'], ['OPT-ENV-01 Kit grand froid', true, '+6 %', 'fait'], ['OPT-CNF-01 Cabine climatisée', false, '+34 %', 'eviter'], ['Préchauffage émulsion (spécifique)', true, '+14 %', 'fait']].map(([o, l, e, k]) => `<tr><td>${o}</td><td>${l ? tag('livrée', 'outline', 'check') : tag('vendue non livrée', 'neutral', 'warning')}</td>${costCell(e)}<td>${lvl(k, true)}</td></tr>`).join('')), { sub: 'Une option vendue non livrée est signalée.' })}
+      <div class="grid2">${card('Options réellement livrées', table('<th>Option</th><th>Livrée</th><th class="r">Écart réel / budget</th><th>Savoir-faire</th>', [['OPT-AUT-01 Supervision à distance', true, '+3 %', 'maitrise'], ['OPT-ENV-01 Kit grand froid', true, '+6 %', 'fait'], ['OPT-CNF-01 Cabine climatisée', false, '+34 %', 'eviter'], ['Préchauffage produit (spécifique)', true, '+14 %', 'fait']].map(([o, l, e, k]) => `<tr><td>${o}</td><td>${l ? tag('livrée', 'outline', 'check') : tag('vendue non livrée', 'neutral', 'warning')}</td>${costCell(e)}<td>${lvl(k, true)}</td></tr>`).join('')), { sub: 'Une option vendue non livrée est signalée.' })}
         ${card('REX et hypothèses', `<dl class="kv"><dt>REX</dt><dd><a href="#" data-toast="REX lu dans matrix.pub_rex_v2 — maquette">REX-DEMO-031</a> · « Cabine livrée en pièces, montage sur site non prévu : à revoir avec le fournisseur »</dd><dt>Réserves de recette</dt><dd>2 levées · PV du 12 sept. 2026 (Codex)</dd>
         <dt>Hypothèses</dt><dd>${tag('tenue', 'outline', 'check')} Air 6 bar disponible<br>${tag('non tenue', 'neutral', 'x-circle')} Dalle prête à l’arrivée (+3 sem. de chantier)</dd></dl>`)}</div>`
       : `${callout(`Projet ${s.project} ${s.projState} : coût réel et REX attendus à la clôture, puis à la fin de la garantie (D-9).`, 'outlined', 'hourglass')}${card('Options vendues', '<div class="small muted">Aucun retour reçu pour l’instant.</div>')}`;
@@ -1471,7 +1471,7 @@ function vSavoirFaire() {
     <div class="legend">${Object.keys(LEVELS).map((k) => lvl(k)).join('')}</div>
     ${card('Machines standard × options et technologies', grid, { sub: 'Niveau calculé (jamais saisi) à partir des cotations, ventes et retours de projet ; cliquez une case pour ses preuves. L’ingénierie peut ajouter une note ou marquer « à éviter » avec motif.' })}
     <div class="grid3">
-      ${card('À proposer au catalogue', `<div class="small"><b>Préchauffage émulsion</b> (spécifique) · vendu 2 fois, écart moyen +8 % (≤ 10 %).</div><div class="small muted">Brouillon prérempli : BOM, budget réel moyen 30 k€, délai constaté +3 sem.</div><div>${btn('Proposer au catalogue', { icon: 'lightbulb', kind: 'primary', panel: 'propose' })}</div>`)}
+      ${card('À proposer au catalogue', `<div class="small"><b>Préchauffage produit</b> (spécifique) · vendu 2 fois, écart moyen +8 % (≤ 10 %).</div><div class="small muted">Brouillon prérempli : BOM, budget réel moyen 30 k€, délai constaté +3 sem.</div><div>${btn('Proposer au catalogue', { icon: 'lightbulb', kind: 'primary', panel: 'propose' })}</div>`)}
       ${card('Jamais vendues depuis 24 mois', `<div class="small"><b>OPT-AUT-03 Modbus TCP</b> · chiffrée 3 fois, aucune vente.</div><div class="small muted">Retrait possible du catalogue.</div><div>${btn('Examiner', { icon: 'eye', toast: 'Ouverture de la fiche de l’option — maquette' })}</div>`)}
       ${card('Vendues sans retour de projet', `<div class="small"><b>OPT-ENV-02 Climat tropical</b> · PRJ-DEMO-079 clos sans coût réel publié.</div><div class="small muted">Signalé à la direction de portefeuille.</div><div>${btn('Relancer Keystone', { icon: 'bell', toast: 'Relance de la direction de portefeuille — maquette' })}</div>`)}
     </div>
@@ -1541,7 +1541,7 @@ const PANELS = {
   lost: () => ({ title: 'Clore l’affaire', body: `${fld('Issue', sel(['perdue', 'abandonnée']), { req: true })}${fld('Motif', sel(['prix', 'délai', 'technique', 'concurrent', 'projet abandonné', 'autre']), { req: true })}${fld('Commentaire', area())}` }),
   nogo: () => ({ title: 'No-go de l’offre B', body: fld('Motif', area('Obligatoire'), { req: true }) }),
   amend: () => ({ title: 'Nouvel avenant', sub: 'Crée la version suivante ; les précédentes restent lisibles', body: `${fld('Changement', sel(['ajout d’une option', 'retrait d’une option', 'changement de prix', 'changement de quantité']), { req: true })}${fld('Élément', inpt(''), { req: true })}<div class="frow">${fld('Incidence prix', inpt('k€'))}${fld('Incidence délai', inpt('semaines'))}</div>${fld('Motif', area(), { req: true })}` }),
-  propose: () => ({ title: 'Proposer au catalogue', sub: 'Préchauffage émulsion · brouillon prérempli', body: `<div class="frow">${fld('Code proposé', inpt('', 'OPT-AUT-04'))}${fld('Catégorie', sel(['Automatisme']))}</div>${fld('Machines', inpt('', 'EMP-200, EMP-400'))}<div class="frow">${fld('Prix de vente', inpt('', '42'))}<div class="cost">${fld('Budget (réel moyen)', inpt('', '30'))}</div>${fld('Délai constaté', inpt('', '+3 sem.'))}</div>${fld('BOM delta', area('', 'ajoute ART-210320 Résistance de préchauffage ×2\najoute ART-300508 Sonde de température ×1'))}${callout('Envoyée à l’ingénierie, qui la relit et la publie.', 'outlined')}` }),
+  propose: () => ({ title: 'Proposer au catalogue', sub: 'Préchauffage produit · brouillon prérempli', body: `<div class="frow">${fld('Code proposé', inpt('', 'OPT-AUT-04'))}${fld('Catégorie', sel(['Automatisme']))}</div>${fld('Machines', inpt('', 'EMP-200, EMP-400'))}<div class="frow">${fld('Prix de vente', inpt('', '42'))}<div class="cost">${fld('Budget (réel moyen)', inpt('', '30'))}</div>${fld('Délai constaté', inpt('', '+3 sem.'))}</div>${fld('BOM delta', area('', 'ajoute ART-210320 Résistance de préchauffage ×2\najoute ART-300508 Sonde de température ×1'))}${callout('Envoyée à l’ingénierie, qui la relit et la publie.', 'outlined')}` }),
   'quote-estimate': () => ({ title: 'Chiffrage · DC-2026-0017', body: `<div class="cost">${['Matière', 'Sous-traitance', 'Heures d’ingénierie', 'Heures d’atelier', 'Heures de chantier', 'Frais'].map((p, i) => fld(p, inpt('', ['14', '0', '80 h', '60 h', '16 h', '1'][i]))).join('')}</div><div class="frow">${fld('Prix de vente', inpt('', '38'), { req: true })}${fld('Délai additionnel', inpt('', '4'), { hint: 'semaines' })}${fld('Validité', inpt('', '90'), { hint: 'jours' })}</div>${fld('Hypothèses', area('', 'Automate du site compatible Profinet.'))}` }),
   'question-edit': () => ({ title: 'Question', sub: 'Dans le brouillon de la famille', body: `${fld('Thème', sel(['Besoin', 'Produit', 'Performances', 'Environnement', 'Normes et sécurité', 'Interfaces', 'Délai et budget', 'Pièces']), { req: true })}${fld('Question', inpt(''), { req: true })}<div class="frow">${fld('Type de réponse', sel(['texte', 'nombre + unité', 'choix', 'oui / non', 'pièce']))}${fld('Unité ou choix', inpt('séparés par |'))}</div><label class="cbline"><input type="checkbox"> Obligatoire</label>` }),
   'family-new': () => ({ title: 'Nouvelle famille', body: `<div class="frow">${fld('Type de machine', sel(Object.keys(TYPES)), { req: true })}${fld('Catégorie d’option', sel(Object.values(CATS)), { req: true })}</div>` }),

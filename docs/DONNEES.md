@@ -28,9 +28,11 @@ prospects se saisissent dans Modulus (et les clients de Keystone y sont repris u
 
 ## Jeu de démonstration (`MODULUS_SEED=demo`)
 
-Une entreprise fictive : un groupe producteur d'explosifs (le « groupe », jamais nommé dans l'application), son ingénierie qui
-conçoit et vend des unités de fabrication, et ses clients. Tout est inventé : sociétés, sites, personnes (adresses e-mail sur
-des domaines `.example`, numéros de téléphone en zéros, personnes de Modulus sur `demo.example`). Les villes et régions sont
+Une entreprise fictive : **Orvane Industries**, groupe industriel qui conçoit et installe des unités de production (nom commun
+au jeu de démonstration de tous les outils de la suite, décision du propriétaire du 30 nov. 2026, comme Arche ; le « groupe »
+n’est pas nommé dans l’application), son ingénierie qui conçoit et vend des unités de fabrication, et ses clients. Aucune
+filiale du jeu n’est décrite par une activité précise (décision du 30 nov. 2026). Tout est inventé : sociétés, sites, personnes
+(adresses e-mail sur des domaines `.example`, numéros de téléphone en zéros, personnes de Modulus sur `demo.example`). Les villes et régions sont
 réelles, les mines et carrières ne le sont pas. Fichiers : `src/server/db/seed/demo.ts` (catalogue, affaires, offres, ventes,
 cotations, retours de projet) et `src/server/db/seed/crm-demo.ts` (registre des clients).
 

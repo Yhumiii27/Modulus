@@ -35,8 +35,8 @@
 
 ## 3. Modèle d'affaires du groupe (réponse D-3)
 
-Les filiales du groupe, dans plusieurs pays, fournissent de l'explosif aux clients miniers : soit produit dans la filiale
-puis livré sur le site minier, soit produit sur le site minier par des équipements qui y sont installés (c'est le périmètre
+Les filiales du groupe, dans plusieurs pays, fournissent leurs produits aux clients miniers : soit produits dans la filiale
+puis livrés sur le site minier, soit produits sur le site minier par des équipements qui y sont installés (c'est le périmètre
 des CAPEX, Arche). L'ingénierie du groupe conçoit et fournit les équipements de production, les livre, les installe, les met en production et
 forme les opérateurs. Trois cas de vente d'équipements :
 

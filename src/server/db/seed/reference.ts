@@ -20,7 +20,7 @@ export const COMMON_QUESTIONS: readonly QuestionSeed[] = [
   { theme: 'need', text: 'Que doit faire l’option ?', type: 'text', required: true },
   { theme: 'need', text: 'Quel problème résout-elle ?', type: 'text', required: true },
   { theme: 'need', text: 'Que se passe-t-il aujourd’hui sans elle ?', type: 'text' },
-  { theme: 'product', text: 'Produit traité et état', type: 'choice', choices: 'liquide · émulsion · poudre · pièces · autre', required: true },
+  { theme: 'product', text: 'Produit traité et état', type: 'choice', choices: 'liquide · pâte · poudre · pièces · autre', required: true },
   { theme: 'product', text: 'Cadence visée', type: 'number', unit: 't/h', required: true },
   { theme: 'performance', text: 'Précision attendue', type: 'number', unit: '%' },
   { theme: 'performance', text: 'Critères d’acceptation', type: 'text', required: true },
