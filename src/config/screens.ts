@@ -4,7 +4,7 @@
 import type { RoleKey } from './roles';
 
 export type ScreenId =
-  | 'home' | 'deals' | 'deal' | 'configurator' | 'quotes' | 'quote' | 'sold' | 'soldConfig' | 'catalogue' | 'machine' | 'knowhow'
+  | 'home' | 'customers' | 'customer' | 'deals' | 'deal' | 'configurator' | 'quotes' | 'quote' | 'sold' | 'soldConfig' | 'catalogue' | 'machine' | 'knowhow'
   | 'questionnaires' | 'settings' | 'journal';
 
 export type Section = 'fixed' | 'commerce' | 'catalogue' | 'admin';
@@ -19,6 +19,8 @@ export interface ScreenDef {
 
 export const SCREENS: readonly ScreenDef[] = [
   { id: 'home', path: '/', title: 'Home', section: 'fixed', roles: 'all' },
+  { id: 'customers', path: '/customers', title: 'Customers', section: 'commerce', roles: 'all' },
+  { id: 'customer', path: '/customers/[code]', title: 'Customer', section: 'commerce', roles: 'all' },
   { id: 'deals', path: '/deals', title: 'Deals', section: 'commerce', roles: 'all' },
   { id: 'deal', path: '/deals/[code]', title: 'Deal', section: 'commerce', roles: 'all' },
   { id: 'configurator', path: '/configurator', title: 'Configurator', section: 'commerce', roles: 'all' },
@@ -41,7 +43,7 @@ export const SECTION_LABEL: Record<Exclude<Section, 'fixed'>, string> = {
 };
 
 /** The list screen of an object screen (the sidebar entry lit on a sheet). */
-export const PARENT_SCREEN: Partial<Record<ScreenId, ScreenId>> = { deal: 'deals', quote: 'quotes', soldConfig: 'sold', machine: 'catalogue' };
+export const PARENT_SCREEN: Partial<Record<ScreenId, ScreenId>> = { customer: 'customers', deal: 'deals', quote: 'quotes', soldConfig: 'sold', machine: 'catalogue' };
 
 export function canSee(role: RoleKey | readonly RoleKey[], id: ScreenId): boolean {
   const r = SCREEN_BY_ID[id].roles;

@@ -26,6 +26,12 @@ to do, have done once, have only quoted, never did, or should avoid).
   every screen of the mockup in `src/app/(app)/`; reference queries of the publications `src/server/publications/definitions.ts`
   (no `pub_` view in a migration); demo data set `MODULUS_SEED=demo` (`src/server/db/seed/demo.ts`, fictitious only).
   The mockup `maquette/index.html` stays as the validated reference, no longer served; the app shows a discreet « Bêta » mark.
+- **CRM and fictitious data (owner, 30 Nov 2026; `docs/DELIVERY-1.md` § 6)**: D-16 « Modulus doit être notre CRM » — the
+  customer register (`docs/spec/07-crm.md`: customers and prospects, sites, professional contacts, account manager, activity log
+  append-only; `src/domain/crm.ts`, `src/features/crm/`, screens `/customers`), a prospect becomes a client at its first order;
+  the list is given to Keystone through `modulus.pub_clients` (reference query; its first four columns are those of
+  `keystone.pub_clients`; drafts M-3 and K-4). DATA-0 to DATA-10: the beta holds fictitious data only
+  (`src/server/db/seed/crm-demo.ts`, `docs/DONNEES.md` § « Jeu de démonstration »).
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
   schema `modulus`, role `modulus_app` (still NOLOGIN until its password is set); the database and the host are never

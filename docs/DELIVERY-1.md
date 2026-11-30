@@ -81,3 +81,29 @@ fichier, laissée en place), `npm run norma:check`, `npm run build`, test de fum
 - Pas de modification d'une option ou d'une règle existante (ajout seulement) ; pas de retrait d'une option du catalogue.
 - Les niveaux de savoir-faire se calculent par machine × option ; les caractéristiques ne sont pas encore des colonnes de la carte.
 - Pas encore de parcours Playwright ni de contrôle d'accessibilité automatisé.
+
+## 6. Lot du 30 novembre 2026 : CRM et données fictives
+
+Réponses du propriétaire (page « Suivi Atrium ») : D-16 « Modulus doit être notre CRM, il tient donc toute la partie commerciale
+et la liste des clients qu'il fournit à Keystone » ; D-17 par défaut ; DATA-0 à DATA-10 « La beta ne doit avoir que des données
+fictives. Crée donc des données pour une entreprise fictive. » (`docs/DECISIONS.md` § 4 bis).
+
+- **Registre des clients** (`docs/spec/07-crm.md`) : écrans `/customers` (filtres clients, prospects, archivés ; chiffres et
+  prochaine étape par client) et `/customers/[code]` (vue d'ensemble et sites, affaires, contacts, journal d'activité, journal) ;
+  tables `customer_sites`, `customer_contacts`, `customer_activities` et colonnes nouvelles de `customers` (statut, segment,
+  chargé d'affaires, `code3`, code de filiale de Matrix, raison sociale, TVA, ville, site web, archivage), `deals.customer_site_id`
+  (migration générée `0002_crm`) ; journal d'activité en ajout seul et reprise des statuts d'une base existante (`0003`).
+  Règles pures `src/domain/crm.ts` ; Server Functions `src/features/crm/actions.ts` ; panneaux `src/features/crm/forms.tsx` ;
+  droits `customers`, `archive_customers`, `see_contacts` (`src/domain/rights.ts`). La première commande fait d'un prospect
+  un client (`recordOrder`, même transaction) ; un prospect saisi à l'ouverture d'une affaire entre dans le registre ; une
+  affaire ouverte depuis la fiche prend un site du client. Export CSV `/export/customers` (sans contact).
+- **Publication** `modulus.pub_clients` : requête de référence `PUB_CLIENTS` (mêmes quatre premières colonnes que
+  `keystone.pub_clients`), testée ; demandes M-3 (Matrix) et K-4 (Keystone) en brouillon dans `docs/DEMANDES.md`.
+- **Besoins CAPEX** à la forme d'Arche (`CPX-APM-2026-01/B01`) acceptés en plus de l'ancienne (`CPX-2026-014/B01`).
+- **Jeu de démonstration** d'une entreprise fictive (`docs/DONNEES.md` § « Jeu de démonstration ») : 16 clients dans 10 pays,
+  21 sites, 28 contacts, 30 entrées du journal, 17 affaires, 9 configurations vendues liées aux projets de démonstration de
+  Keystone.
+- Questions nouvelles D-18 à D-23 (réponses par défaut appliquées).
+
+Reste : la reprise unique de `keystone.pub_clients` (quand M-3 donne le lien de lecture), la lecture de `matrix.pub_filiales`
+pour contrôler le code de filiale, et les rappels de prochaines étapes (aujourd'hui une colonne et un indicateur).

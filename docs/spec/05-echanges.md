@@ -12,6 +12,7 @@ déclarés à Matrix).
 | `modulus.pub_cotations` | `arche_app` | demandes de cotation venues d'Arche et leurs réponses (contrat **K-02** repris : nature, qualification, prix de vente, délai, validité, référence Codex) | budget |
 | `modulus.pub_budgets_configurations` | `keystone_app` | budget par poste et BOM figée des configurations vendues | — |
 | `modulus.pub_configurations_vendues` | `keystone_app`, `arche_app` (sans budget) | configuration vendue, versions, affaire, projet lié | budget pour Arche |
+| `modulus.pub_clients` | `keystone_app` (puis les lecteurs de `keystone.pub_clients`) | registre des clients (D-16 du 30 nov. 2026) : mêmes quatre premières colonnes que `keystone.pub_clients`, puis code, type, statut, segment, pays, ville, sites, archivage (contrat : `docs/spec/07-crm.md` § 5) | contact, prix, budget |
 
 ## 2. Ce que Modulus lit
 
@@ -19,6 +20,7 @@ déclarés à Matrix).
 | --- | --- |
 | `clavis.pub_acces`, `clavis.pub_personnes` | droits et personnes (connexion par Clavis) |
 | `arche.pub_besoins_machines` | besoins machines des CAPEX (affaire ouverte depuis un besoin) |
+| `keystone.pub_clients` | une seule fois : reprise des clients de Keystone dans le registre (D-16, `docs/spec/07-crm.md` § 6) |
 | `keystone.pub_projets` | projet créé depuis une configuration vendue |
 | `keystone.pub_articles`, prix d'achat (vue à demander) | BOM préfaites, budget calculé (D-5, D-7) |
 | `keystone.pub_couts_projet` (à demander) | coût réel par poste en fin de projet |
@@ -45,5 +47,10 @@ déclarés à Matrix).
 4. Keystone lit le catalogue dans Modulus, retire l'écran de saisie du catalogue (lecture seule, lien vers Modulus) ;
    `keystone.pub_catalogue_machines` reste tant qu'un lecteur en dépend, puis Matrix la retire.
 5. Pendant la transition, une seule source fait foi par objet : le catalogue dans Modulus dès l'étape 2.
+
+### Clients (D-16 du 30 novembre 2026)
+
+Modulus est le CRM du groupe et la source des clients : transition dans `docs/spec/07-crm.md` § 6 (publication
+`modulus.pub_clients`, reprise unique de `keystone.pub_clients`, puis Keystone lit ses clients dans Modulus).
 
 Demandes correspondantes : `docs/DEMANDES.md`.

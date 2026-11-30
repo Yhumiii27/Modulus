@@ -15,7 +15,7 @@ import { CheckCircle, Warning } from '@phosphor-icons/react/dist/ssr';
 import { marginRate } from '@/domain/pricing';
 import { reviewCleared } from '@/domain/review';
 import { can } from '@/domain/rights';
-import { DEAL_ORIGIN_LABEL, DEAL_STATE_LABEL, SALE_CASE_LABEL, TEAM_ROLE_LABEL, isActiveDeal, isOpenQuote, type DealOrigin, type DealState, type SaleCase, type TeamRole } from '@/domain/vocab';
+import { CUSTOMER_STATUS_LABEL, type CustomerStatus, DEAL_ORIGIN_LABEL, DEAL_STATE_LABEL, SALE_CASE_LABEL, TEAM_ROLE_LABEL, isActiveDeal, isOpenQuote, type DealOrigin, type DealState, type SaleCase, type TeamRole } from '@/domain/vocab';
 import { CloseDealForm, EditDealForm, LineForm, MemberForm, NewQuoteForm, OfferForm, OrderForm, RemoveLineButton, ReviewForm, SendOfferForm } from '@/features/commerce/forms';
 import { machineOptions } from '@/features/commerce/options';
 import s from '@/features/commerce/pages.module.css';
@@ -69,7 +69,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
         <SectionCard title={t('Deal')}>
           <KeyValueList items={[
             { k: t('Sale case'), v: t(SALE_CASE_LABEL[d.saleCase as SaleCase]) },
-            { k: t('Customer'), v: <>{customer.name} <span className={s.muted}>· {customer.source === 'keystone' ? t('read in Keystone') : t('prospect created in Modulus (D-16)')}</span></> },
+            { k: t('Customer'), v: <><Link href={`/customers/${customer.code}`}>{customer.name}</Link> <span className={s.muted}>· {t(CUSTOMER_STATUS_LABEL[customer.status as CustomerStatus])}{customer.ownerName ? ` · ${customer.ownerName}` : ''}</span></> },
             ...(d.capexNeed ? [{ k: t('Arche need'), v: <>{d.capexNeed} <span className={s.muted}>· {t('machine need of the CAPEX; the order will be its G2 Go')}</span></> }] : []),
             ...(d.intermediaryId ? [{ k: t('Intermediary subsidiary'), v: w.customerBy.get(d.intermediaryId)?.name }] : []),
             ...(d.saleCase === 3 ? [{ k: t('Direct customer'), v: t('no access to the group’s tools: need and quotation entered by the account manager (D-17)') }] : []),

@@ -15,9 +15,36 @@ référence est notée ici.
 | DATA-5 | BOM préfaites (machines et options) | `05-bom-standard.csv` | bureau d'études | budget calculé, BOM des projets | L2 | articles par leur code Keystone (D-5) ; une option s'écrit en delta |
 | DATA-6 | Budgets par poste et taux horaires | `06-budgets-et-taux.csv` | chiffrage, finance | budget (D-7) | L2 | postes : matière, sous-traitance, heures ingénierie / atelier / chantier, frais ; préciser les taux horaires en vigueur |
 | DATA-7 | Grilles de prix de vente | `07-grilles-de-prix.csv` | direction commerciale | prix de vente, remises (D-4) | L2 | en euros (D-14) ; validité datée |
-| DATA-8 | Clients et prospects | `08-clients-et-prospects.csv` | commerce | affaires (D-3, D-16) | L3 | les clients déjà dans Keystone sont lus là-bas : ne lister que les prospects et les contacts commerciaux |
+| DATA-8 | Clients et prospects | `08-clients-et-prospects.csv` | commerce | registre des clients (D-3, D-16) | L3 | depuis D-16 (30 nov. 2026) Modulus tient le registre ; les clients de Keystone y sont repris une fois (spec 07 § 6) : ne lister que les prospects et les contacts commerciaux |
 | DATA-9 | Affaires passées à reprendre | `09-affaires-passees.csv` | commerce, chiffrage, Keystone | savoir-faire (D-12), références | L6 | au minimum les projets livrés des 3 à 5 dernières années ; le coût réel peut venir de Keystone |
 | DATA-10 | Questions de cotation | `10-questions-cotation.csv` | ingénierie | questionnaire type (D-10) | L4 | tronc commun proposé dans `docs/spec/03-cotation-options.md` § 2 ; questions propres à chaque type × catégorie |
+
+## Réponse du 30 novembre 2026 : la bêta n'a que des données fictives
+
+Le propriétaire a répondu pour DATA-0 à DATA-10 : « La beta ne doit avoir que des données fictives. Crée donc des données pour
+une entreprise fictive. » Aucune donnée réelle n'entre dans la bêta ; les modèles ci-dessus servent plus tard, à la sortie de la
+bêta (question D-23). Pour DATA-8, la réponse D-16 du même jour fait de Modulus la source des clients : les clients et
+prospects se saisissent dans Modulus (et les clients de Keystone y sont repris une fois, `docs/spec/07-crm.md` § 6).
+
+## Jeu de démonstration (`MODULUS_SEED=demo`)
+
+Une entreprise fictive : un groupe producteur d'explosifs (le « groupe », jamais nommé dans l'application), son ingénierie qui
+conçoit et vend des unités de fabrication, et ses clients. Tout est inventé : sociétés, sites, personnes (adresses e-mail sur
+des domaines `.example`, numéros de téléphone en zéros, personnes de Modulus sur `demo.example`). Les villes et régions sont
+réelles, les mines et carrières ne le sont pas. Fichiers : `src/server/db/seed/demo.ts` (catalogue, affaires, offres, ventes,
+cotations, retours de projet) et `src/server/db/seed/crm-demo.ts` (registre des clients).
+
+| Donnée | Volume | Remarque |
+| --- | --- | --- |
+| DATA-0 filiales | 6 filiales clientes, 6 pays | `APM` Atlas Process Maroc (MA) et `SAI` Sahel Agro Industries (SN) gardent les codes de la démonstration d'Arche ; `BOR` (CA), `AUS` (AU), `KWE` (ZA), `ELA` (CI) ; code de filiale de Matrix = code court |
+| DATA-1 à DATA-7 catalogue, BOM, prix | 3 types (EMP, MEMU, SPUR), 6 machines et 11 versions, 11 options du catalogue et 2 spécifiques, 4 règles, BOM et deltas, budgets par poste, 4 grilles datées (2024–2027) | inchangé depuis la livraison 1 |
+| DATA-8 clients et prospects | 16 clients (9 clients, 7 prospects, 1 archivé), 10 pays, 21 sites, 28 contacts professionnels (dont un archivé), 30 entrées du journal d'activité | mines desservies par une filiale (cas 2), clients directs (cas 3), prospects sans affaire |
+| DATA-9 affaires passées | 17 affaires (2024–2026) des trois cas de vente, 15 offres, 9 configurations vendues (10 versions, un avenant), 4 retours de projet | projets liés aux codes de démonstration de Keystone : `ALP-021`, `QFR-015`, `DRR-009`, `TTR-017`, `PRS-038`, `EWA-051`, `HLT-026` (une unité fixe et trois unités mobiles, comme le projet de Keystone), `WSA-044`, `NDC-031` |
+| DATA-10 questions de cotation | tronc commun et 5 familles type × catégorie, 7 demandes de cotation à tous les états | inchangé |
+
+Besoins CAPEX à la forme d'Arche (`CPX-APM-2026-01/B01`, `CPX-SAI-2026-01/B01`…). Base existante : `npm run db:migrate`
+applique les migrations 0002–0003 sans toucher aux données ; pour voir le nouveau jeu, la base de démonstration se recrée
+(schéma vidé puis `MODULUS_SEED=demo`), opération d'exploitation à faire avec l'accord du propriétaire.
 
 ## Comment les transmettre
 

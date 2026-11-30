@@ -115,10 +115,39 @@ FROM modulus.sold_configurations c
 JOIN modulus.deals d ON d.id = c.deal_id
 JOIN modulus.customers cu ON cu.id = d.customer_id`;
 
+/**
+ * modulus.pub_clients — the customer register of Modulus (answer D-16 of 30 Nov 2026: Modulus is the group's CRM and gives the
+ * customer list to Keystone; contract docs/spec/07-crm.md § 5). It starts with the columns of keystone.pub_clients (contract D16
+ * v1 + filiale_code of D21: id, name, code3, filiale_code), so that its readers switch without change, then the register's own
+ * columns. One row per customer, prospects and archived customers included (statut, archive_le). Never a contact, a price, a
+ * cost or an activity: the professional contacts stay in Modulus.
+ */
+export const PUB_CLIENTS = `SELECT c.id,
+       c.name,
+       c.code3,
+       c.subsidiary_code                                   AS filiale_code,
+       c.code,
+       CASE c.kind WHEN 'subsidiary' THEN 'filiale' WHEN 'mining_site' THEN 'site_minier' ELSE 'externe' END AS type,
+       c.status                                            AS statut,
+       c.segment,
+       c.country                                           AS pays,
+       c.city                                              AS ville,
+       coalesce((SELECT jsonb_agg(jsonb_build_object('code', s.code, 'nom', s.name, 'type', s.kind, 'pays', s.country, 'ville', s.city) ORDER BY s.name)
+                 FROM modulus.customer_sites s WHERE s.customer_id = c.id AND s.archived_at IS NULL), '[]'::jsonb) AS sites,
+       c.archived_at                                       AS archive_le,
+       greatest(c.updated_at, (SELECT max(s.updated_at) FROM modulus.customer_sites s WHERE s.customer_id = c.id)) AS maj_le
+FROM modulus.customers c`;
+
 export const PUBLICATIONS = {
   pub_catalogue_machines: PUB_CATALOGUE_MACHINES, pub_catalogue_options: PUB_CATALOGUE_OPTIONS, pub_cotations: PUB_COTATIONS,
-  pub_budgets_configurations: PUB_BUDGETS_CONFIGURATIONS, pub_configurations_vendues: PUB_CONFIGURATIONS_VENDUES,
+  pub_budgets_configurations: PUB_BUDGETS_CONFIGURATIONS, pub_configurations_vendues: PUB_CONFIGURATIONS_VENDUES, pub_clients: PUB_CLIENTS,
 } as const;
+
+/** Columns of keystone.pub_clients (contract D16 v1 + D21), in order: modulus.pub_clients starts with them. */
+export const D16_COLUMNS = ['id', 'name', 'code3', 'filiale_code'] as const;
+
+/** Every column of modulus.pub_clients, in order (a column is never removed nor renamed; a new one goes at the end). */
+export const PUB_CLIENTS_COLUMNS = [...D16_COLUMNS, 'code', 'type', 'statut', 'segment', 'pays', 'ville', 'sites', 'archive_le', 'maj_le'] as const;
 
 /** Columns of the K-01 contract (keystone.pub_catalogue_machines), in order: modulus.pub_catalogue_machines starts with them. */
 export const K01_COLUMNS = [

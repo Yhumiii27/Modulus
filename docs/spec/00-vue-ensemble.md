@@ -34,8 +34,10 @@ périmètre par affaire (équipe de l'affaire) et cache les coûts à qui n'a pa
 - Il n'exécute pas les projets (planning, achats, chantier, recette : Keystone).
 - Il ne tient pas les CAPEX ni le cycle DIG-PRODI (Arche).
 - Il ne stocke aucun fichier (Codex : offres PDF, fiches techniques, plans, pièces des questionnaires).
-- Il ne tient pas les clients de la comptabilité ni la facturation (décision D-3 : où vivent les clients externes).
-- Il ne remplace pas un CRM complet tant que le propriétaire ne l'a pas décidé (D-2).
+- Il ne tient pas la comptabilité des clients ni la facturation (D-3).
+- Depuis la réponse D-16 du 30 novembre 2026, Modulus **est le CRM du groupe** : il tient le registre des clients et
+  prospects, leurs sites, contacts professionnels et le journal d'activité, et fournit la liste des clients à Keystone
+  (`docs/spec/07-crm.md`).
 
 ## 4. Le parcours en une page
 
@@ -43,6 +45,8 @@ périmètre par affaire (équipe de l'affaire) et cache les coûts à qui n'a pa
 Catalogue (machines, options, règles, BOM préfaites, prix)
    │ publié (vente → Arche ; budget → Keystone)
    ▼
+Client (registre, spec 07) ── contacts, sites, journal d'activité ; liste publiée à Keystone
+   │
 Affaire ── besoin du client (ou besoin machine d'un CAPEX d'Arche)
    │ configuration : machine + options du catalogue
    │ option absente → demande de cotation (questionnaire type) → chiffrage → réponse
@@ -68,5 +72,6 @@ Savoir-faire : niveau par machine / option / caractéristique, cas de référenc
 | `04-savoir-faire.md` | capitalisation : niveaux, preuves, cas proches, entrée au catalogue |
 | `05-echanges.md` | contrats avec Arche, Keystone, Codex, Vigie, Clavis, Matrix ; transition depuis Keystone |
 | `06-donnees.md` | modèle de données (premier jet) |
+| `07-crm.md` | registre des clients (CRM, D-16) : fiche, sites, contacts, journal d'activité, publication `pub_clients`, transition |
 | `../DECISIONS.md` | questions au propriétaire, chacune avec une réponse par défaut |
 | `../PLAN.md` | livraisons |

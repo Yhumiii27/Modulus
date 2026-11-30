@@ -5,6 +5,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { canMove } from '@/domain/deals';
+import { codeFrom, freeCode } from '@/domain/crm';
 import { nextLetter } from '@/domain/deals';
 import { missingAnswers } from '@/domain/quotes';
 import { can, canSeeDealPrices, FORBIDDEN } from '@/domain/rights';
@@ -328,32 +329,44 @@ export async function createDealAction(_: Prev, fd: FormData): Promise<ActionRes
     const v = await viewerWith('deal');
     const i = z.object({
       saleCase: z.coerce.number().int().min(1).max(3), customer: z.string().nullable(), prospectName: z.string().max(160).nullable(), prospectCountry: z.string().regex(FORMATS.country, 'A country code (ISO, two letters) is expected').nullable(),
-      intermediary: z.string().nullable(), capexNeed: z.string().regex(FORMATS.capexNeed, 'CAPEX need: CPX-YYYY-NNN/BNN').nullable(), site: z.string().min(2, 'A delivery site is required').max(160),
+      intermediary: z.string().nullable(), capexNeed: z.string().regex(FORMATS.capexNeed, 'CAPEX need: CPX-SSS-YYYY-NN/BNN').nullable(), site: z.string().max(160), customerSite: z.string().uuid().nullable(),
       origin: z.enum(DEAL_ORIGINS), need: z.string().min(3, 'The need is required').max(4000), wished: z.string().max(60).nullable(), budget: z.number().positive().nullable(), probability: z.number().int().min(0).max(100),
     }).parse({
       saleCase: str(fd, 'saleCase'), customer: opt(fd, 'customer'), prospectName: opt(fd, 'prospectName'), prospectCountry: opt(fd, 'prospectCountry')?.toUpperCase() ?? null, intermediary: opt(fd, 'intermediary'),
-      capexNeed: opt(fd, 'capexNeed')?.toUpperCase() ?? null, site: str(fd, 'site'), origin: str(fd, 'origin') || 'customer_request', need: str(fd, 'need'), wished: opt(fd, 'wished'), budget: num(fd, 'budget'), probability: num(fd, 'probability') ?? 20,
+      capexNeed: opt(fd, 'capexNeed')?.toUpperCase() ?? null, site: str(fd, 'site'), customerSite: opt(fd, 'customerSite'), origin: str(fd, 'origin') || 'customer_request', need: str(fd, 'need'), wished: opt(fd, 'wished'), budget: num(fd, 'budget'), probability: num(fd, 'probability') ?? 20,
     });
     if (i.saleCase === 1 && !i.capexNeed) throw new Refusal('Case 1 comes from the machine need of an Arche CAPEX');
     if (i.saleCase !== 1 && i.capexNeed) throw new Refusal('Only case 1 comes from an Arche CAPEX');
     if (i.saleCase === 2 && !i.intermediary) throw new Refusal('Case 2 needs the intermediary subsidiary');
     if (!i.customer && !(i.prospectName && i.prospectCountry)) throw new Refusal('A customer, or a prospect with its country');
+    if (!i.customerSite && i.site.length < 2) throw new Refusal('A delivery site is required');
     await tx(async (t, today) => {
+      const w = await world(t, today);
       let customerId = i.customer;
-      if (!customerId) {
-        const code = i.prospectName!.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'PROSPECT';
-        const [c] = await t.insert(customers).values({ code: `${code}-${today.slice(2, 4)}`, name: i.prospectName!, kind: i.saleCase === 2 ? 'mining_site' : 'external', country: i.prospectCountry!, source: 'modulus' }).returning({ id: customers.id });
+      if (customerId) {
+        const c = w.customerBy.get(customerId);
+        if (!c) throw new Refusal('Customer not found');
+        if (c.archivedAt) throw new Refusal('This customer is archived');
+      } else {
+        // A new prospect goes into the customer register (docs/spec/07 § 1), with the viewer as its account manager.
+        const code = freeCode(codeFrom(i.prospectName!) || 'PROSPECT', new Set(w.customerByCode.keys()));
+        const [c] = await t.insert(customers).values({
+          code, name: i.prospectName!, kind: i.saleCase === 2 ? 'mining_site' : 'external', country: i.prospectCountry!, source: 'modulus', status: 'prospect', ownerId: v.userId, ownerName: v.name,
+        }).returning({ id: customers.id });
         customerId = c.id;
+        await audit(t, v, { objectRef: code, change: 'customer created (prospect) with a deal', area: 'Customers', entityType: 'customer', entityId: c.id });
       }
+      const site = i.customerSite ? (w.sitesOf.get(customerId) ?? []).find((x) => x.id === i.customerSite && !x.archivedAt) : null;
+      if (i.customerSite && !site) throw new Refusal('Site not found');
       const ref = await nextRef(t, 'AF', today);
       const [d] = await t.insert(deals).values({
-        ref, saleCase: i.saleCase, customerId, intermediaryId: i.saleCase === 2 ? i.intermediary : null, capexNeed: i.saleCase === 1 ? i.capexNeed : null, deliverySite: i.site,
+        ref, saleCase: i.saleCase, customerId, intermediaryId: i.saleCase === 2 ? i.intermediary : null, capexNeed: i.saleCase === 1 ? i.capexNeed : null, deliverySite: i.site.length >= 2 ? i.site : site!.name, customerSiteId: site?.id ?? null,
         origin: i.saleCase === 1 ? 'capex_need' : i.origin === 'capex_need' ? 'customer_request' : i.origin, ownerId: v.userId, ownerName: v.name, need: i.need, wishedFor: i.wished, customerBudgetKeur: i.budget, probability: i.probability,
       }).returning({ id: deals.id });
       await t.insert(dealMembers).values({ dealId: d.id, userId: v.userId, userName: v.name, role: 'sales' });
       await audit(t, v, { objectRef: ref, change: `deal opened (case ${i.saleCase})`, area: 'Deals', entityType: 'deal', entityId: d.id });
     });
-  }, ['/', '/deals']);
+  }, ['/', '/deals', '/customers']);
 }
 
 export async function updateDealAction(_: Prev, fd: FormData): Promise<ActionResult> {

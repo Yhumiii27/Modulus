@@ -21,6 +21,18 @@ autorise la session à modifier ce dépôt) qu'après son « validé ».
   repris), `pub_budgets_configurations` (lecteur `keystone_app` seul), `pub_configurations_vendues`, d'après les requêtes de
   référence de Modulus (livraisons 2, 4, 5). Les cinq requêtes sont prêtes et testées depuis la livraison 1
   (`src/server/publications/definitions.ts`).
+- **M-3** (brouillon du 30 nov. 2026, réponse D-16 du propriétaire : « Modulus doit être notre CRM, il tient donc toute la
+  partie commerciale et la liste des clients qu'il fournit à Keystone »). À présenter au propriétaire avant tout envoi
+  (`REQUESTS.md` de Matrix, après son « validé ») :
+  - **Demande** : (1) publier `modulus.pub_clients` d'après la requête de référence `PUB_CLIENTS` de
+    `src/server/publications/definitions.ts` (13 colonnes ; les quatre premières sont celles de `keystone.pub_clients` :
+    `id`, `name`, `code3`, `filiale_code` ; contrat `docs/spec/07-crm.md` § 5 ; jamais de contact ni de prix) ; (2) liens de
+    lecture `keystone_app` → `modulus.pub_clients` (lecture : Keystone lit ses clients dans Modulus) et `modulus_app` →
+    `keystone.pub_clients` (lecture : reprise unique des clients de Keystone dans le registre, spec 07 § 6) ; (3) plus tard,
+    quand Codex, Cursus, Vigie et Matrix liront `modulus.pub_clients`, retirer `keystone.pub_clients`.
+  - **Pourquoi** : une seule source par objet ; la liste des clients passe de Keystone à Modulus.
+  - **Sans elle** : Keystone garde sa propre liste de clients, saisie deux fois et divergente de celle de Modulus ; la reprise
+    des clients existants se fait à la main.
 
 ## Keystone
 
@@ -29,6 +41,21 @@ autorise la session à modifier ce dépôt) qu'après son « validé ».
 - **K-2** : une vue du coût réel par projet et par poste, et des options livrées, à la clôture (D-9).
 - **K-3** : la transition du catalogue (spec 05 § 4) : lecture du catalogue dans Modulus, écran du catalogue en lecture
   seule avec lien vers Modulus, création du projet depuis une configuration vendue.
+- **K-4** (brouillon du 30 nov. 2026, réponse D-16 : Modulus est le CRM du groupe et fournit la liste des clients à Keystone).
+  À présenter au propriétaire avant tout envoi (`REQUESTS.md` de Keystone, après son « validé ») :
+  - **Demande** : lire les clients dans `modulus.pub_clients` (contrat `docs/spec/07-crm.md` § 5) au lieu de les saisir —
+    la table `clients` de Keystone devient un miroir écrit par son connecteur seulement (rapprochement par `code3`, puis par
+    nom ; le `code` de Modulus en colonne de plus) ; l'écran de saisie des clients passe en lecture seule avec un lien vers la
+    fiche Modulus ; un nouveau client se crée dans Modulus ; à la commande, le projet prend le client de la configuration
+    vendue (`modulus.pub_configurations_vendues`). Transition « une seule source par objet » : Keystone fait foi jusqu'à la
+    reprise unique de ses clients par Modulus, Modulus ensuite (spec 07 § 6, comme la transition du catalogue, spec 05 § 4).
+  - **Pourquoi** : réponse D-16 du propriétaire ; éviter deux listes de clients.
+  - **Sans elle** : deux listes de clients, et les clients créés dans Modulus (prospects devenus clients) inconnus de Keystone
+    jusqu'à une saisie manuelle.
+  - **Note sur la démonstration** : les projets de démonstration de Keystone cités par les configurations vendues de Modulus
+    (`ALP-021`, `QFR-015`, `DRR-009`, `TTR-017`, `PRS-038`, `EWA-051`, `HLT-026`, `WSA-044`, `NDC-031`) y ont des clients du
+    prototype (« Port authority »…) ; une fois K-4 faite, les clients de ces projets viendraient du registre fictif de Modulus
+    (`src/server/db/seed/crm-demo.ts`).
 
 ## Arche
 

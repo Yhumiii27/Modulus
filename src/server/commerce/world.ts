@@ -12,7 +12,7 @@ import { budgetRows, budgetTotal, computedTotal, listInForce, materialOf, round1
 import { SETTINGS_KEY, settingsOf, type Settings } from '@/domain/settings';
 import type { BudgetPost, ConditionOp, KnowhowLevel, OptionOrigin, RuleKind } from '@/domain/vocab';
 import {
-  appSettings, articlePrices, bomLines, characteristicDefs, costBudgets, customers, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions,
+  appSettings, articlePrices, bomLines, characteristicDefs, costBudgets, customerActivities, customerContacts, customerSites, customers, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions,
   knowhowNotes, machineTypes, machineVersions, machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems,
   priceLists, projectFeedback, questionnaires, questions, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations,
   versionCharacteristics,
@@ -27,6 +27,9 @@ export type OfferRow = typeof offers.$inferSelect;
 export type QuoteRow = typeof quoteRequests.$inferSelect;
 export type SoldRow = typeof soldConfigurations.$inferSelect;
 export type CustomerRow = typeof customers.$inferSelect;
+export type CustomerSiteRow = typeof customerSites.$inferSelect;
+export type ContactRow = typeof customerContacts.$inferSelect;
+export type ActivityRow = typeof customerActivities.$inferSelect;
 export type QuestionRow = typeof questions.$inferSelect;
 export type EstimateRow = typeof quoteEstimates.$inferSelect;
 
@@ -55,7 +58,7 @@ async function loadRows(q: DB | Tx) {
   const [
     types, charDefs, machineRows, versionRows, versionCharRows, bomRows, priceRows, optionRows, optionMachineRows, ruleRows, deltaRows, budgetRowsDb, listRows,
     itemRows, customerRows, dealRows, memberRows, lineRows, lineOptionRows, offerRows, reviewRows, soldRows, questionnaireRows, questionRows, quoteRows,
-    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows,
+    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows,
   ] = await all(q, [
     () => q.select().from(machineTypes), () => q.select().from(characteristicDefs), () => q.select().from(machines), () => q.select().from(machineVersions),
     () => q.select().from(versionCharacteristics), () => q.select().from(bomLines), () => q.select().from(articlePrices), () => q.select().from(options), () => q.select().from(optionMachines),
@@ -64,11 +67,12 @@ async function loadRows(q: DB | Tx) {
     () => q.select().from(offers), () => q.select().from(offerReviews), () => q.select().from(soldConfigurations), () => q.select().from(questionnaires), () => q.select().from(questions),
     () => q.select().from(quoteRequests), () => q.select().from(quoteAnswers), () => q.select().from(quoteEstimates), () => q.select().from(quoteBomDeltas), () => q.select().from(quoteMessages),
     () => q.select().from(projectFeedback), () => q.select().from(feedbackOptions), () => q.select().from(knowhowNotes), () => q.select().from(appSettings),
+    () => q.select().from(customerSites), () => q.select().from(customerContacts), () => q.select().from(customerActivities),
   ]);
   return {
     types, charDefs, machineRows, versionRows, versionCharRows, bomRows, priceRows, optionRows, optionMachineRows, ruleRows, deltaRows, budgetRowsDb, listRows,
     itemRows, customerRows, dealRows, memberRows, lineRows, lineOptionRows, offerRows, reviewRows, soldRows, questionnaireRows, questionRows, quoteRows,
-    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows,
+    answerRows, estimateRows, quoteDeltaRows, messageRows, feedbackRows, feedbackOptionRows, noteRows, settingRows, siteRows, contactRows, activityRows,
   };
 }
 
@@ -98,6 +102,17 @@ export async function loadModulus(q: DB | Tx, today: string) {
   const listNow = listInForce(r.listRows, today);
   const itemsOf = group(r.itemRows, (i) => i.priceListId);
   const customerBy = new Map(r.customerRows.map((c) => [c.id, c]));
+  const customerByCode = new Map(r.customerRows.map((c) => [c.code, c]));
+  const sitesOf = group(r.siteRows, (x) => x.customerId);
+  for (const l of sitesOf.values()) l.sort((a, b) => a.name.localeCompare(b.name));
+  const siteBy = new Map(r.siteRows.map((x) => [x.id, x]));
+  const contactsOf = group(r.contactRows, (x) => x.customerId);
+  for (const l of contactsOf.values()) l.sort((a, b) => Number(b.main) - Number(a.main) || a.fullName.localeCompare(b.fullName));
+  const contactBy = new Map(r.contactRows.map((x) => [x.id, x]));
+  const activitiesOf = group(r.activityRows, (x) => x.customerId);
+  for (const l of activitiesOf.values()) l.sort((a, b) => (a.occurredOn === b.occurredOn ? +b.createdAt - +a.createdAt : b.occurredOn.localeCompare(a.occurredOn)));
+  /** The deals of a customer, as the customer or as the intermediary subsidiary (case 2). */
+  const dealsOfCustomer = (customerId: string) => r.dealRows.filter((d) => d.customerId === customerId || d.intermediaryId === customerId).sort((a, b) => b.ref.localeCompare(a.ref));
   const dealBy = new Map(r.dealRows.map((d) => [d.id, d]));
   const membersOf = group(r.memberRows, (m) => m.dealId);
   const linesOf = group(r.lineRows, (l) => l.dealId);
@@ -283,7 +298,7 @@ export async function loadModulus(q: DB | Tx, today: string) {
 
   return {
     today, settings, rows: r, typeBy, machineBy, machineByCode, versionBy, versionsOf, optionBy, optionByCode, optionMachinesBy, bomOf, charsOf, deltasOf, prices,
-    estimateBy, quoteBy, listNow, itemsOf, customerBy, dealBy, membersOf, linesOf, lineOptionsOf, offersOf, reviewsOf, questionsOf, answersOf, messagesOf,
+    estimateBy, quoteBy, listNow, itemsOf, customerBy, customerByCode, sitesOf, siteBy, contactsOf, contactBy, activitiesOf, dealsOfCustomer, dealBy, membersOf, linesOf, lineOptionsOf, offersOf, reviewsOf, questionsOf, answersOf, messagesOf,
     soldVersions, feedbackOf, feedbackOptionsOf, published, latest, saleOfMachine, saleOfOption, bomOfVersion, deltasOfOption, budgetOfVersion, budgetOfOption,
     estimateBudget, characteristicsOf, cfgRules, availableOptions, traceOf, levelAt, optionTrace, optionLevel, lastSold, frozenLines, configurationOf, dealAmount,
     evaluateLine,

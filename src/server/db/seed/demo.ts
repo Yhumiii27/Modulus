@@ -1,19 +1,24 @@
-// Demonstration data set of the beta — entirely fictitious (the validated mockup, maquette/index.html): machine types EMP,
-// MEMU, SPUR, six standard machines, eleven catalogue options with their rules and BOM deltas, budgets and dated price lists,
-// "Filiale Exemple …", "Mine Exemple …", "Carrières Démo" customers, deals of the three sale cases (D-3), offers sent through the
-// same rules as the application (src/server/commerce/core.ts), sold configurations and an amendment, quotation requests at every
-// stage, project returns and a "to avoid" mark, so every level of the know-how map has something to show. Dated around
-// DEMO_TODAY_ISO (Tue 24 Nov 2026). Typed text is in French (shown as typed). People of demo.example only.
+// Demonstration data set of the beta — entirely fictitious (owner, 30 Nov 2026: « La beta ne doit avoir que des données
+// fictives. Crée donc des données pour une entreprise fictive. »; docs/DONNEES.md § « Jeu de démonstration »): a fictitious group
+// of explosives producers and its equipment business — machine types EMP, MEMU, SPUR, six standard machines, eleven catalogue
+// options with their rules and BOM deltas, budgets and dated price lists; the customer register of ./crm-demo.ts (subsidiaries,
+// mining sites, direct customers, prospects, sites, professional contacts, activity log); deals of the three sale cases (D-3),
+// offers sent through the same rules as the application (src/server/commerce/core.ts), sold configurations linked to the
+// demonstration projects of Keystone (ALP-021, QFR-015, DRR-009, TTR-017, PRS-038, EWA-051, HLT-026, WSA-044, NDC-031) and an
+// amendment, quotation requests at every stage, project returns and a "to avoid" mark, so every level of the know-how map has
+// something to show. CAPEX needs in Arche's form (CPX-APM-2026-01/B01). Dated around DEMO_TODAY_ISO (Tue 24 Nov 2026). Typed
+// text is in French (shown as typed). People of demo.example only.
 import { eq } from 'drizzle-orm';
 import { BUDGET_POSTS, type AnswerType, type BudgetPost, type QuestionTheme } from '@/domain/vocab';
 import { amend, recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus } from '@/server/commerce/world';
 import {
-  articlePrices, bomLines, characteristicDefs, costBudgets, counters, customers, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions, knowhowNotes,
+  articlePrices, bomLines, characteristicDefs, costBudgets, counters, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions, knowhowNotes,
   machineTypes, machineVersions, machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems, priceLists, projectFeedback,
   questionnaires, questions, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
 } from '../schema';
 import type { Tx } from '../types';
+import { seedDemoActivities, seedDemoCustomers } from './crm-demo';
 import { DEMO_COLLEAGUES, DEMO_PERSONAS } from './personas';
 import { seedQuestionnaire, type QuestionSeed } from './reference';
 
@@ -282,24 +287,17 @@ export async function seedDemo(tx: Tx): Promise<void> {
     if (f.draft) await seedQuestionnaire(tx, { family: f.family, label: f.label, version: 2, questions: f.draft, draft: true });
   }
 
-  // Customers (D-16: read in Keystone; a prospect is created in Modulus)
-  const customerId: Record<string, Id> = {};
-  for (const [code, name, kind, country, source] of [
-    ['FIL-NORD', 'Filiale Exemple Nord', 'subsidiary', 'CA', 'keystone'], ['FIL-SUD', 'Filiale Exemple Sud', 'subsidiary', 'ZA', 'keystone'],
-    ['FIL-OUEST', 'Filiale Exemple Ouest', 'subsidiary', 'CI', 'keystone'], ['FIL-EST', 'Filiale Exemple Est', 'subsidiary', 'AU', 'keystone'],
-    ['MINE-SAHEL', 'Mine Exemple Sahel', 'mining_site', 'ML', 'modulus'], ['MINE-EXEMPLE', 'Mine Exemple SA', 'mining_site', 'ZA', 'keystone'],
-    ['CARR-DEMO', 'Carrières Démo SARL', 'external', 'FR', 'keystone'], ['MINE-ANDES', 'Mine Fictive Andes', 'external', 'PE', 'modulus'], ['EXPLO-DEMO', 'Explo Démo Ltd', 'external', 'GH', 'modulus'],
-  ] as const) {
-    const [c] = await tx.insert(customers).values({ code, name, kind, country, source }).returning({ id: customers.id });
-    customerId[code] = c.id;
-  }
+  // The customer register (D-16 of 30 Nov 2026: Modulus is the group's CRM): customers, sites, contacts (./crm-demo.ts).
+  const crm = await seedDemoCustomers(tx, userId);
+  const customerId = crm.customer;
 
   // Deals
   const dealId: Record<string, Id> = {};
-  const deal = async (o: { ref: string; cas: 1 | 2 | 3; customer: string; inter?: string; capex?: string; site: string; origin: 'customer_request' | 'capex_need' | 'tender' | 'renewal'; owner: string;
+  const deal = async (o: { ref: string; cas: 1 | 2 | 3; customer: string; inter?: string; capex?: string; site: string; place?: string; origin: 'customer_request' | 'capex_need' | 'tender' | 'renewal'; owner: string;
     need: string; wished?: string; prob: number; created: string; team: [string, 'sales' | 'estimator' | 'engineering'][] }) => {
     const [d] = await tx.insert(deals).values({
-      ref: o.ref, saleCase: o.cas, customerId: customerId[o.customer], intermediaryId: o.inter ? customerId[o.inter] : null, capexNeed: o.capex ?? null, deliverySite: o.site, origin: o.origin,
+      ref: o.ref, saleCase: o.cas, customerId: customerId[o.customer], intermediaryId: o.inter ? customerId[o.inter] : null, capexNeed: o.capex ?? null, deliverySite: o.site,
+      customerSiteId: o.place ? crm.site[`${o.customer}/${o.place}`] : null, origin: o.origin,
       ownerId: userId[o.owner], ownerName: o.owner, need: o.need, wishedFor: o.wished ?? null, probability: o.prob, createdAt: at(o.created),
     }).returning({ id: deals.id });
     dealId[o.ref] = d.id;
@@ -369,13 +367,13 @@ export async function seedDemo(tx: Tx): Promise<void> {
   };
 
   // History: 2024–2025 sales delivered (the know-how comes from them).
-  const d1 = await deal({ ref: 'AF-2024-0008', cas: 1, customer: 'FIL-EST', site: 'Site Est-1', origin: 'customer_request', owner: 'Julien Faure', need: 'Une unité fixe pour la carrière Est-1.', prob: 60, created: '2024-03-04', team: [['Camille Arnaud', 'estimator']] });
+  const d1 = await deal({ ref: 'AF-2024-0008', cas: 1, customer: 'AUS', site: 'Site Spinifex-1', place: 'SPINIFEX-1', origin: 'customer_request', owner: 'Julien Faure', need: 'Une unité fixe pour le site Spinifex-1.', prob: 60, created: '2024-03-04', team: [['Camille Arnaud', 'estimator']] });
   await line(d1, 1, 'EMP-200 v1', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SRV-01', 'OPT-SRV-02']);
   const o1 = await offer(d1, 'A', { created: '2024-04-02' });
   await send(o1, '2024-04-10', 'Julien Faure', '2024-04-09');
-  await order(o1.id, '2024-05-15', 'Julien Faure', 'BC-FEE-2024-031', 'PRJ-DEMO-061');
+  await order(o1.id, '2024-05-15', 'Julien Faure', 'BC-AUS-2024-031', 'ALP-021');
 
-  const d2 = await deal({ ref: 'AF-2024-0015', cas: 1, customer: 'FIL-OUEST', site: 'Site Ouest-1', origin: 'customer_request', owner: 'Julien Faure', need: 'Une unité fixe 40 t/h, démarrages d’hiver à améliorer.', prob: 60, created: '2024-10-01', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
+  const d2 = await deal({ ref: 'AF-2024-0015', cas: 1, customer: 'ELA', site: 'Usine Lagune-1', place: 'LAGUNE-1', origin: 'customer_request', owner: 'Julien Faure', need: 'Une unité fixe 40 t/h, démarrages d’hiver à améliorer.', prob: 60, created: '2024-10-01', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
   const r31 = await quote({ ref: 'DC-2025-0031', title: 'Préchauffage de l’émulsion au démarrage', deal: 'AF-2024-0015', machine: 'EMP-400', cat: 'automation', cls: 'quote', received: '2025-01-13', by: 'Camille Arnaud', answers: { 'Que doit faire l’option ?': 'Préchauffer la matrice avant le démarrage.', 'Quel problème résout-elle ?': 'Démarrages lents en hiver.' }, family: 'EMP:automation' });
   await qualify(r31, 'feasible', 'Faisable avec un réchauffeur en ligne.', 'never', '2025-01-15');
   await estimate(r31, { m: 18, s: 2, eh: 60, wh: 70, sh: 20, x: 1, sale: 40, weeks: 3, assumptions: 'Alimentation 400 V disponible.', deltas: [['ART-920010', 'Réchauffeur en ligne 30 kW', 1, 'u'], ['ART-920020', 'Calorifuge de tuyauterie', 1, 'lot']] });
@@ -384,42 +382,58 @@ export async function seedDemo(tx: Tx): Promise<void> {
   await line(d2, 1, 'EMP-400 v1', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SEC-02', 'OPT-CAP-01', 'SPE-2025-0031']);
   const o2 = await offer(d2, 'A', { created: '2025-02-03' });
   await send(o2, '2025-02-10', 'Julien Faure', '2025-02-07');
-  await order(o2.id, '2025-03-03', 'Julien Faure', 'BC-FEO-2025-007', 'PRJ-DEMO-072');
+  await order(o2.id, '2025-03-03', 'Julien Faure', 'BC-ELA-2025-007', 'QFR-015');
 
-  const d3 = await deal({ ref: 'AF-2025-0019', cas: 1, customer: 'FIL-NORD', capex: 'CPX-2025-009/B01', site: 'Site Nord-1', origin: 'capex_need', owner: 'Julien Faure', need: 'Unité fixe 20 t/h pour le site Nord-1, hivers rigoureux.', prob: 70, created: '2025-02-20', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
+  const d3 = await deal({ ref: 'AF-2025-0019', cas: 1, customer: 'BOR', capex: 'CPX-BOR-2025-01/B01', site: 'Usine de Val-d’Or', place: 'VALDOR', origin: 'capex_need', owner: 'Julien Faure', need: 'Unité fixe 20 t/h pour l’usine de Val-d’Or, hivers rigoureux.', prob: 70, created: '2025-02-20', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
   await line(d3, 1, 'EMP-200 v2', 1, ['OPT-AUT-01', 'OPT-ENV-01', 'OPT-CNF-01', 'SPE-2025-0031']);
   const o3a = await offer(d3, 'A', { created: '2025-03-10' });
   await send(o3a, '2025-03-14', 'Julien Faure', '2025-03-13');
   const o3b = await offer(d3, 'B', { discount: 4, created: '2025-03-28', note: 'remise commerciale de 4 %' });
   await send(o3b, '2025-04-02', 'Julien Faure', '2025-04-01');
-  await order(o3b.id, '2025-04-14', 'Julien Faure', 'BC-FEN-2025-118', 'PRJ-DEMO-087');
+  await order(o3b.id, '2025-04-14', 'Julien Faure', 'BC-BOR-2025-118', 'DRR-009');
 
-  const d5 = await deal({ ref: 'AF-2025-0022', cas: 1, customer: 'FIL-EST', capex: 'CPX-2025-012/B01', site: 'Site Est-3', origin: 'capex_need', owner: 'Julien Faure', need: 'Deuxième unité fixe pour la carrière Est-3.', prob: 70, created: '2025-05-12', team: [['Camille Arnaud', 'estimator']] });
+  const d5 = await deal({ ref: 'AF-2025-0022', cas: 1, customer: 'AUS', capex: 'CPX-AUS-2025-02/B01', site: 'Site Spinifex-3', place: 'SPINIFEX-3', origin: 'capex_need', owner: 'Julien Faure', need: 'Deuxième unité fixe pour la carrière Spinifex-3.', prob: 70, created: '2025-05-12', team: [['Camille Arnaud', 'estimator']] });
   await line(d5, 1, 'EMP-200 v2', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SRV-02']);
   const o5 = await offer(d5, 'A', { created: '2025-06-10' });
   await send(o5, '2025-06-16', 'Julien Faure', '2025-06-13');
-  await order(o5.id, '2025-07-07', 'Julien Faure', 'BC-FEE-2025-044', 'PRJ-DEMO-091');
+  await order(o5.id, '2025-07-07', 'Julien Faure', 'BC-AUS-2025-044', 'TTR-017');
 
-  const d4 = await deal({ ref: 'AF-2025-0027', cas: 1, customer: 'FIL-SUD', capex: 'CPX-2025-017/B01', site: 'Site Sud-2', origin: 'capex_need', owner: 'Julien Faure', need: 'Deux unités mobiles pour desservir les fosses du site Sud-2.', prob: 60, created: '2025-11-12', team: [['Camille Arnaud', 'estimator']] });
+  const d9 = await deal({ ref: 'AF-2025-0009', cas: 3, customer: 'VELDSPAR', site: 'Carrière de Rietfontein', place: 'RIETFONTEIN', origin: 'customer_request', owner: 'Hugo Lemaire', need: 'Stockage et pompage, et une unité mobile pour les tirs de la carrière.', prob: 50, created: '2025-07-01', team: [['Camille Arnaud', 'estimator']] });
+  await line(d9, 1, 'SPUR-30 v1', 1, ['OPT-SEC-01']);
+  await line(d9, 2, 'MEMU-50 v1', 1, ['OPT-SRV-01']);
+  const o9 = await offer(d9, 'A', { created: '2025-08-04', assumptions: 'Livraison rendue carrière. Raccordement électrique par le client.' });
+  await send(o9, '2025-08-11', 'Hugo Lemaire', '2025-08-08');
+  await order(o9.id, '2025-09-15', 'Hugo Lemaire', 'PO-VQ-2025-0193', 'PRS-038');
+
+  const d4 = await deal({ ref: 'AF-2025-0027', cas: 1, customer: 'KWE', capex: 'CPX-KWE-2025-01/B01', site: 'Fosses de Marula', place: 'MARULA', origin: 'capex_need', owner: 'Julien Faure', need: 'Deux unités mobiles pour desservir les fosses de Marula.', prob: 60, created: '2025-11-12', team: [['Camille Arnaud', 'estimator']] });
   await line(d4, 1, 'MEMU-50 v2', 2, ['OPT-AUT-01', 'OPT-ENV-02', 'OPT-SRV-01', 'OPT-SRV-02']);
   const o4 = await offer(d4, 'A', { created: '2026-01-20' });
   await send(o4, '2026-01-26', 'Julien Faure', '2026-01-23');
-  await order(o4.id, '2026-02-19', 'Julien Faure', 'BC-FES-2026-004', 'PRJ-DEMO-104');
+  await order(o4.id, '2026-02-19', 'Julien Faure', 'BC-KWE-2026-004', 'EWA-051');
+
+  // ELA: a fixed unit and three mobile units (Keystone's demonstration project HLT-026: one EMP line and 3 × MEMU).
+  const d11 = await deal({ ref: 'AF-2026-0011', cas: 1, customer: 'ELA', capex: 'CPX-ELA-2025-02/B01', site: 'Gisement Lagune-Nord', place: 'LAGUNE-NORD', origin: 'capex_need', owner: 'Julien Faure',
+    need: 'Une unité fixe 20 t/h et trois unités mobiles pour le gisement Lagune-Nord ; climat tropical.', prob: 70, created: '2026-01-12', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
+  await line(d11, 1, 'EMP-200 v2', 1, ['OPT-AUT-01', 'OPT-ENV-02']);
+  await line(d11, 2, 'MEMU-50 v2', 3, ['OPT-ENV-02', 'OPT-SRV-02']);
+  const o11 = await offer(d11, 'A', { created: '2026-02-09', discount: 3, note: 'remise de volume de 3 %', assumptions: 'Génie civil à la charge de la filiale. Transport maritime jusqu’au port d’Abidjan.' });
+  await send(o11, '2026-02-13', 'Julien Faure', '2026-02-12');
+  await order(o11.id, '2026-03-23', 'Julien Faure', 'BC-ELA-2026-009', 'HLT-026');
 
   // Returns of the closed projects (D-9: at closure).
   await feedback('CV-2024-0001', '2025-06-30', [400, 72, 55, 95, 34, 20], [640, 1580, 450], { 'OPT-AUT-01': 0.02, 'OPT-SEC-01': 0.04, 'OPT-SRV-01': 0, 'OPT-SRV-02': 0.05 }, ['REX-DEMO-018', 'Mise en service sans réserve.']);
   await feedback('CV-2025-0001', '2026-04-30', [590, 104, 82, 140, 50, 30], [960, 2380, 670], { 'OPT-AUT-01': 0.03, 'OPT-SEC-01': 0.05, 'OPT-SEC-02': 0.02, 'OPT-CAP-01': 0.07, 'SPE-2025-0031': 0.02 }, ['REX-DEMO-026', 'Trémie élargie livrée à temps.']);
   await feedback('CV-2025-0002', '2026-09-30', [488, 81, 74, 109, 66, 24], [870, 1820, 880], { 'OPT-AUT-01': 0.03, 'OPT-ENV-01': 0.06, 'OPT-CNF-01': 0.34, 'SPE-2025-0031': 0.14 }, ['REX-DEMO-031', 'Cabine livrée en pièces, montage sur site non prévu : à revoir avec le fournisseur.'], true);
   await feedback('CV-2025-0003', '2026-06-30', [372, 70, 50, 92, 30, 18], [590, 1550, 400], { 'OPT-AUT-01': 0.04, 'OPT-SEC-01': 0.03, 'OPT-SRV-02': 0 }, ['REX-DEMO-029', 'Mise en service dans les temps.']);
-  await tx.insert(knowhowNotes).values({ optionId: optionId['OPT-CNF-01'], kind: 'avoid', body: 'Écart de +34 % sur PRJ-DEMO-087 : cabine livrée en pièces, montage sur site non prévu. Revoir le fournisseur avant toute nouvelle vente.', authorName: 'Marc Lenoir', createdAt: at('2026-10-05') });
+  await tx.insert(knowhowNotes).values({ optionId: optionId['OPT-CNF-01'], kind: 'avoid', body: 'Écart de +34 % sur DRR-009 : cabine livrée en pièces, montage sur site non prévu. Revoir le fournisseur avant toute nouvelle vente.', authorName: 'Marc Lenoir', createdAt: at('2026-10-05') });
   await tx.insert(knowhowNotes).values({ optionId: optionId['OPT-ENV-01'], kind: 'note', body: 'Traçage électrique : prévoir l’armoire en local chauffé.', authorName: 'Marc Lenoir', createdAt: at('2026-10-06') });
 
   // 2026 deals of the mockup
-  const d35 = await deal({ ref: 'AF-2026-0035', cas: 3, customer: 'CARR-DEMO', site: 'Carrière Démo', origin: 'customer_request', owner: 'Hugo Lemaire', need: 'Deux unités de stockage et de pompage pour la carrière.', prob: 60, created: '2026-04-02', team: [['Camille Arnaud', 'estimator']] });
+  const d35 = await deal({ ref: 'AF-2026-0035', cas: 3, customer: 'VAL-DORME', site: 'Carrière Nord du Val d’Orme', place: 'CARRIERE-NORD', origin: 'customer_request', owner: 'Hugo Lemaire', need: 'Deux unités de stockage et de pompage pour la carrière.', prob: 60, created: '2026-04-02', team: [['Camille Arnaud', 'estimator']] });
   await line(d35, 1, 'SPUR-30 v1', 2, []);
   const o35 = await offer(d35, 'A', { created: '2026-05-04' });
   await send(o35, '2026-05-12', 'Hugo Lemaire', '2026-05-11');
-  const cv8 = await order(o35.id, '2026-06-02', 'Hugo Lemaire', 'CMD-CD-2026-07', 'PRJ-DEMO-118');
+  const cv8 = await order(o35.id, '2026-06-02', 'Hugo Lemaire', 'CMD-VDO-2026-07', 'WSA-044');
   const r14 = await quote({ ref: 'DC-2026-0014', title: 'Kit d’insonorisation 75 dB(A)', deal: 'AF-2026-0035', machine: 'SPUR-30', cat: 'environment', cls: 'quote', received: '2026-08-03', by: 'Camille Arnaud', family: 'SPUR:environment',
     answers: { 'Que doit faire l’option ?': 'Ramener le bruit à 75 dB(A) en limite de propriété.', 'Quel problème résout-elle ?': 'Exigence du permis d’exploiter du client.', 'Niveau sonore exigé': '75' } });
   await qualify(r14, 'feasible', 'Capotage des pompes et silencieux.', 'never', '2026-08-05');
@@ -430,8 +444,22 @@ export async function seedDemo(tx: Tx): Promise<void> {
     await amend(tx, w, cv8, actor('Hugo Lemaire', 'sales'), { line: 1, add: ['SPE-2026-0014'], remove: [], reason: 'Exigence du permis d’exploiter du client (bruit en limite de propriété).', on: '2026-09-09' });
   }
 
-  const d42 = await deal({ ref: 'AF-2026-0042', cas: 1, customer: 'FIL-NORD', capex: 'CPX-2026-014/B01', site: 'Site Nord-1', origin: 'capex_need', owner: 'Julien Faure', wished: 'juin 2027',
-    need: 'Une unité fixe pour le site Nord-1 (20 t/h, hivers à −15 °C) et trois unités mobiles pour desservir les fosses. Démarrages d’hiver à améliorer.', prob: 60, created: '2026-10-02',
+  // SAI: the machine lot of CAPEX CPX-SAI-2026-01 (Arche's demonstration: ordered on 8 Jul 2026).
+  const d24 = await deal({ ref: 'AF-2026-0024', cas: 1, customer: 'SAI', capex: 'CPX-SAI-2026-01/B01', site: 'Site de Thiès', place: 'THIES', origin: 'capex_need', owner: 'Inès Barbier', wished: 'juin 2027',
+    need: 'Lot machines du CAPEX : deux unités fixes 40 t/h et une unité mobile, climat sahélien.', prob: 70, created: '2026-06-22', team: [['Camille Arnaud', 'estimator']] });
+  await line(d24, 1, 'EMP-400 v2', 2, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-ENV-02']);
+  await line(d24, 2, 'MEMU-50 v2', 1, ['OPT-ENV-02', 'OPT-SRV-02']);
+  const o24 = await offer(d24, 'A', { created: '2026-06-30', assumptions: 'Génie civil et dalles à la charge de la filiale.' });
+  await send(o24, '2026-07-02', 'Inès Barbier', '2026-07-01');
+  await order(o24.id, '2026-07-08', 'Inès Barbier', 'BC-SAI-2026-012', 'NDC-031');
+
+  // APM: the machine need of CAPEX CPX-APM-2026-01 (Arche's demonstration: one 40 t unit with remote supervision, submitted on 1 Sep 2026).
+  const d36 = await deal({ ref: 'AF-2026-0036', cas: 1, customer: 'APM', capex: 'CPX-APM-2026-01/B01', site: 'Usine de Kénitra', place: 'KENITRA', origin: 'capex_need', owner: 'Julien Faure', wished: 'sept. 2027',
+    need: 'Une unité fixe 40 t/h avec supervision à distance pour la seconde ligne de l’usine de Kénitra.', prob: 40, created: '2026-09-03', team: [['Camille Arnaud', 'estimator']] });
+  await line(d36, 1, 'EMP-400 v2', 1, ['OPT-AUT-01', 'OPT-SEC-01']);
+
+  const d42 = await deal({ ref: 'AF-2026-0042', cas: 1, customer: 'BOR', capex: 'CPX-BOR-2026-01/B01', site: 'Usine de Val-d’Or', place: 'VALDOR', origin: 'capex_need', owner: 'Julien Faure', wished: 'juin 2027',
+    need: 'Une unité fixe pour l’usine de Val-d’Or (20 t/h, hivers à −15 °C) et trois unités mobiles pour desservir les fosses. Démarrages d’hiver à améliorer.', prob: 60, created: '2026-10-02',
     team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
   const l42 = await line(d42, 1, 'EMP-200 v3', 1, ['OPT-AUT-01', 'OPT-AUT-02']);
   await line(d42, 2, 'MEMU-50 v2', 3, ['OPT-SRV-02']);
@@ -443,16 +471,16 @@ export async function seedDemo(tx: Tx): Promise<void> {
     reservations: 'Option « Additif démarrage à froid » jamais faite : délai +4 sem. possible. Validité soumise à la grille 2026 (fin le 31 déc. 2026).' });
   void o42b;
   await tx.update(deals).set({ state: 'quoting' }).where(eq(deals.id, d42));
-  const r17 = await quote({ ref: 'DC-2026-0017', title: 'Dosage d’additif pour démarrage à froid', deal: 'AF-2026-0042', capex: 'CPX-2026-014/B01', machine: 'EMP-200', cat: 'automation', cls: 'quote', received: '2026-11-03', by: 'Camille Arnaud', family: 'EMP:automation', answers: DC17 });
+  const r17 = await quote({ ref: 'DC-2026-0017', title: 'Dosage d’additif pour démarrage à froid', deal: 'AF-2026-0042', capex: 'CPX-BOR-2026-01/B01', machine: 'EMP-200', cat: 'automation', cls: 'quote', received: '2026-11-03', by: 'Camille Arnaud', family: 'EMP:automation', answers: DC17 });
   await qualify(r17, 'feasible', 'Faisable avec le doseur de la gamme additifs ; essai en atelier conseillé. Proche du préchauffage émulsion livré en 2025.', 'never', '2026-11-10');
   await estimate(r17, { m: 14, s: 0, eh: 80, wh: 60, sh: 16, x: 1, sale: 38, weeks: 4, assumptions: 'Automate du site compatible Profinet. Additif fourni par la filiale. Pas de zone ATEX.', deltas: [['ART-910330', 'Doseur volumétrique additif 0,5–3 kg/t', 1, 'u'], ['ART-910902', 'Cuve additif calorifugée 1 m³', 1, 'u'], ['ART-910508', 'Sonde de température matrice', 2, 'u']] });
   for (const [name, body, on] of [
     ['Marc Lenoir', 'Qualifiée faisable. Question au demandeur : l’additif est-il fourni par la filiale ou par le groupe ?', '2026-11-10'],
-    ['Filiale Exemple Nord (via Arche)', 'Fourni par la filiale, livré en IBC de 1 m³.', '2026-11-12'],
+    ['Borélia Explosifs (via Arche)', 'Fourni par la filiale, livré en IBC de 1 m³.', '2026-11-12'],
     ['Camille Arnaud', 'Chiffrage en cours, réponse prévue le 24 nov. (classe devis).', '2026-11-21'],
   ] as const) await tx.insert(quoteMessages).values({ requestId: r17, authorName: name, body, createdAt: at(on, 10) });
 
-  const d49 = await deal({ ref: 'AF-2026-0049', cas: 2, customer: 'MINE-SAHEL', inter: 'FIL-SUD', site: 'Mine Sahel, fosse 2', origin: 'customer_request', owner: 'Inès Barbier', wished: 'sept. 2027',
+  const d49 = await deal({ ref: 'AF-2026-0049', cas: 2, customer: 'MINE-KEREBA', inter: 'SAI', site: 'Mine de Kéréba, fosse 2', place: 'FOSSE-2', origin: 'customer_request', owner: 'Inès Barbier', wished: 'sept. 2027',
     need: 'Deux unités fixes pour la fosse 2, alimentation électrique du site instable.', prob: 40, created: '2026-10-20', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
   await line(d49, 1, 'EMP-200 v3', 2, ['OPT-AUT-01', 'OPT-SRV-01']);
   await offer(d49, 'A', { created: '2026-11-18' });
@@ -461,19 +489,19 @@ export async function seedDemo(tx: Tx): Promise<void> {
     answers: { 'Que doit faire l’option ?': 'Basculer sur une seconde alimentation en cas de coupure.', 'Quel problème résout-elle ?': 'Coupures fréquentes du réseau de la mine.', 'Produit traité et état': 'émulsion', 'Cadence visée': '20', 'Critères d’acceptation': 'Bascule sans arrêt de production.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '+10 °C / +48 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'sept. 2027' } });
   void r21;
 
-  const d47 = await deal({ ref: 'AF-2026-0047', cas: 1, customer: 'FIL-OUEST', capex: 'CPX-2026-021/B02', site: 'Site Ouest-3', origin: 'capex_need', owner: 'Julien Faure', wished: 'déc. 2027', need: 'Deux unités mobiles grande capacité pour le site Ouest-3.', prob: 30, created: '2026-11-10', team: [['Marc Lenoir', 'engineering']] });
+  const d47 = await deal({ ref: 'AF-2026-0047', cas: 1, customer: 'ELA', capex: 'CPX-ELA-2026-01/B02', site: 'Gisement Lagune-Nord', place: 'LAGUNE-NORD', origin: 'capex_need', owner: 'Julien Faure', wished: 'déc. 2027', need: 'Deux unités mobiles grande capacité pour le gisement Lagune-Nord.', prob: 30, created: '2026-11-10', team: [['Marc Lenoir', 'engineering']] });
   await line(d47, 1, 'MEMU-80 v1', 2, ['OPT-AUT-01']);
-  await quote({ ref: 'DC-2026-0019', title: 'Benne de transfert grande capacité', deal: 'AF-2026-0047', capex: 'CPX-2026-021/B02', machine: 'MEMU-80', cat: 'capacity', cls: 'indicative', received: '2026-11-13', by: 'Marc Lenoir', family: 'MEMU:capacity',
+  await quote({ ref: 'DC-2026-0019', title: 'Benne de transfert grande capacité', deal: 'AF-2026-0047', capex: 'CPX-ELA-2026-01/B02', machine: 'MEMU-80', cat: 'capacity', cls: 'indicative', received: '2026-11-13', by: 'Marc Lenoir', family: 'MEMU:capacity',
     answers: { 'Que doit faire l’option ?': 'Transférer 3 t de nitrate entre deux tournées.', 'Quel problème résout-elle ?': 'Trop d’allers-retours au dépôt.', 'Produit traité et état': 'poudre', 'Cadence visée': '8', 'Critères d’acceptation': 'Transfert en moins de 10 min.', 'Intérieur ou extérieur': 'extérieur', 'Températures mini / maxi': '0 °C / +40 °C', 'Zone ATEX': 'non', 'Date souhaitée': 'déc. 2027', 'Charge utile visée': '8' } });
 
-  const d38 = await deal({ ref: 'AF-2026-0038', cas: 2, customer: 'MINE-EXEMPLE', inter: 'FIL-SUD', site: 'Mine Exemple, zone B', origin: 'tender', owner: 'Inès Barbier', wished: 'mars 2027', need: 'Appel d’offres : une unité fixe 40 t/h, liaison avec le SCADA du site.', prob: 50, created: '2026-09-01', team: [['Camille Arnaud', 'estimator']] });
+  const d38 = await deal({ ref: 'AF-2026-0038', cas: 2, customer: 'MINE-KOPANO', inter: 'KWE', site: 'Mine de Kopano, zone B', place: 'ZONE-B', origin: 'tender', owner: 'Inès Barbier', wished: 'mars 2027', need: 'Appel d’offres : une unité fixe 40 t/h, liaison avec le SCADA du site.', prob: 50, created: '2026-09-01', team: [['Camille Arnaud', 'estimator']] });
   await line(d38, 1, 'EMP-400 v2', 1, ['OPT-AUT-01', 'OPT-SEC-01', 'OPT-SRV-01']);
   const o38 = await offer(d38, 'A', { created: '2026-10-20' });
   await send(o38, '2026-10-28', 'Inès Barbier', '2026-10-27');
   await quote({ ref: 'DC-2026-0020', title: 'Passerelle Modbus vers le SCADA du site', deal: 'AF-2026-0038', machine: 'EMP-400', cat: 'automation', cls: 'firm', received: '2026-11-18', by: 'Inès Barbier', family: 'EMP:automation',
     answers: Object.fromEntries(Object.entries({ ...DC17, 'Que doit faire l’option ?': 'Remonter l’état de l’unité et les quantités produites vers le SCADA du site minier.' }).filter(([k]) => !['Critères d’acceptation', 'Températures mini / maxi', 'Marque et modèle de l’automate du site', 'Zone ATEX', 'Arrêt d’urgence câblé vers le client ?', 'Date souhaitée'].includes(k))) });
 
-  const d31 = await deal({ ref: 'AF-2026-0031', cas: 3, customer: 'MINE-ANDES', site: 'Mine Andes', origin: 'tender', owner: 'Hugo Lemaire', wished: 'janv. 2027', need: 'Unité fixe pour une mine à 4 500 m d’altitude.', prob: 40, created: '2026-06-15', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
+  const d31 = await deal({ ref: 'AF-2026-0031', cas: 3, customer: 'PUNA-VERDE', site: 'Mine Puna Verde', place: 'PUNA', origin: 'tender', owner: 'Hugo Lemaire', wished: 'janv. 2027', need: 'Unité fixe pour une mine à 4 500 m d’altitude.', prob: 40, created: '2026-06-15', team: [['Camille Arnaud', 'estimator'], ['Marc Lenoir', 'engineering']] });
   await line(d31, 1, 'EMP-200 v3', 1, ['OPT-ENV-01']);
   const r12 = await quote({ ref: 'DC-2026-0012', title: 'Fonctionnement à 4 500 m d’altitude', deal: 'AF-2026-0031', machine: 'EMP-200', cat: 'environment', cls: 'indicative', received: '2026-07-02', by: 'Marc Lenoir', family: 'EMP:environment', answers: { 'Que doit faire l’option ?': 'Garantir la production à 4 500 m.', 'Altitude du site': '4500' } });
   await qualify(r12, 'refused', 'Hors de notre savoir-faire : déclassement des moteurs et de la pompe non qualifié au-delà de 3 000 m.', 'avoid', '2026-07-06');
@@ -482,12 +510,15 @@ export async function seedDemo(tx: Tx): Promise<void> {
   await tx.update(deals).set({ state: 'lost', probability: 0, lossReason: 'price', lossNote: 'prix · concurrent' }).where(eq(deals.id, d31));
   await tx.update(offers).set({ state: 'declined' }).where(eq(offers.id, o31.id));
 
-  const d29 = await deal({ ref: 'AF-2026-0029', cas: 1, customer: 'FIL-EST', capex: 'CPX-2026-006/B01', site: 'Site Est-2', origin: 'capex_need', owner: 'Julien Faure', need: 'Une unité mobile pour le site Est-2.', prob: 30, created: '2026-05-20', team: [] });
+  const d29 = await deal({ ref: 'AF-2026-0029', cas: 1, customer: 'AUS', capex: 'CPX-AUS-2026-01/B01', site: 'Site Spinifex-2', place: 'SPINIFEX-2', origin: 'capex_need', owner: 'Julien Faure', need: 'Une unité mobile pour le site Spinifex-2.', prob: 30, created: '2026-05-20', team: [] });
   await line(d29, 1, 'MEMU-50 v2', 1, ['OPT-SRV-02']);
   await tx.update(deals).set({ state: 'abandoned', probability: 0, lossReason: 'project_abandoned', lossNote: 'CAPEX arrêté en G1' }).where(eq(deals.id, d29));
 
-  const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'EXPLO-DEMO', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
+  const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'VOLTA-TIR', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
   await line(d51, 1, 'EMP-200 v3', 1, []);
+
+  // The activity log (./crm-demo.ts), after the deals it names.
+  await seedDemoActivities(tx, crm, userId, dealId);
 
   // Reviews still to decide: AF-2026-0049 A and AF-2026-0042 B (above 150 k€).
 

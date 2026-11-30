@@ -61,6 +61,28 @@ inchangées.
 | D-16 | Qui tient la fiche des clients ? Keystone tient déjà les clients (internes = filiales de Matrix, externes) et les publie (`keystone.pub_clients`). | Modulus lit les clients de Keystone ; un prospect (client jamais livré) se crée dans Modulus ; à la commande, le client est créé dans Keystone s'il n'y est pas (demande à Keystone par son API) | Modulus devient la source des clients et Keystone les lit ; chacun tient les siens |
 | D-17 | Comment recueillir le besoin d'un client qui n'a pas accès aux outils (cas 2 et 3) ? | Le commercial saisit l'affaire et le questionnaire de cotation dans Modulus ; Modulus produit le questionnaire en PDF ou en formulaire imprimable à envoyer au client, puis le commercial reporte les réponses ; la filiale intermédiaire (cas 2) peut aussi saisir la demande si elle a un accès Modulus | formulaire en ligne sécurisé pour le client (lien à usage unique), à valider par la DSI ; la filiale saisit toujours |
 
+## 4 bis. Réponses du 30 novembre 2026 (page « Suivi Atrium »)
+
+| Id | Réponse | Texte du propriétaire / conséquence |
+| --- | --- | --- |
+| D-16 | autre réponse | « Modulus doit être notre CRM, il tient donc toute la partie commerciale et la liste des clients qu'il fournit à Keystone. » → registre des clients dans Modulus (clients et prospects, sites, contacts professionnels, chargé d'affaires, journal d'activité), un prospect devient client à sa première commande, liste publiée par `modulus.pub_clients` (mêmes quatre premières colonnes que `keystone.pub_clients`) ; Keystone lit ses clients dans Modulus après une reprise unique des siens (une seule source par objet) — `docs/spec/07-crm.md`, demandes M-3 et K-4 |
+| D-17 | proposition retenue | le commercial saisit l'affaire et le questionnaire ; Modulus imprime le questionnaire pour le client (inchangé depuis la livraison 1) |
+| DATA-0 à DATA-10 | autre réponse | « La beta ne doit avoir que des données fictives. Crée donc des données pour une entreprise fictive. » → la bêta n'a que le jeu de démonstration fictif, enrichi (`docs/DONNEES.md` § « Jeu de démonstration ») ; aucune donnée réelle n'est importée tant que le propriétaire ne le décide pas (D-23) |
+
+## 4 ter. Questions nouvelles (30 novembre 2026)
+
+Leur réponse par défaut est appliquée tant que le propriétaire n'a pas répondu (à reporter dans `decisions/modulus.json` de
+Norma).
+
+| Id | Question | Réponse par défaut (appliquée) | Autres choix |
+| --- | --- | --- | --- |
+| D-18 | Qui voit les contacts et le journal d'activité des clients ? | commerciaux, direction commerciale, direction générale, chiffreurs | tout Modulus ; commerciaux et direction commerciale seulement |
+| D-19 | Un commercial modifie-t-il tous les clients, ou seulement ceux dont il est le chargé d'affaires ? | tous (le chargé d'affaires est indiqué sur la fiche) ; l'archivage est réservé à la direction commerciale | les siens seulement, la direction commerciale tous |
+| D-20 | `modulus.pub_clients` publie-t-elle les prospects ? | oui, avec leur statut (`prospect` / `client`) et les clients archivés (date d'archivage) | clients seulement |
+| D-21 | Publier un contact à Keystone (livraison, réception) ? | non : aucun contact dans les publications | le contact principal (nom, fonction, e-mail et téléphone professionnels) |
+| D-22 | Reprise des clients de Keystone (spec 07 § 6) | import unique et journalisé de `keystone.pub_clients`, rapproché par `code3` puis par nom, avant que Keystone ne lise Modulus | saisie à la main dans Modulus |
+| D-23 | Quand Modulus reçoit-il les données réelles (DATA-0 à DATA-10) ? | à la sortie de la bêta, sur décision du propriétaire, par import journalisé des modèles de `docs/donnees/` ; d'ici là, données fictives seulement | dès qu'un fichier est fourni |
+
 ## 5. Questionnaire initial (historique, réponses au § 2)
 
 
