@@ -157,5 +157,28 @@ Demande DMO-1 de Vector (`REQUESTS.md`), traitée avec le « validé » du propr
 - Tests : `src/domain/spare-parts.test.ts`, `src/server/integrations/vector/outbox.test.ts`, bloc « spare parts (DMO-1) » de
   `src/features/commerce/actions.test.ts`, publication et configuration.
 
-Reste : M-4 (Matrix) et DV-1 (Vector) à envoyer après « validé » ; la réservation du numéro du chrono par Keystone (DK-3) quand
-elle existera (DMO-1-a).
+Reste : M-4 (Matrix) et DV-1 (Vector) à envoyer après « validé ».
+
+## 8. Lot du 1er décembre 2026 : numéro du chrono réservé dans Keystone (DMO-1-a, DK-3)
+
+Keystone réserve un numéro du chrono sans projet (`POST /api/v1/project-numbers`, clé par outil `PROJECT_NUMBERS_KEYS`, une
+réservation par outil et référence : un nouvel essai rend le même numéro). Branche `claude/dk3-reservation`.
+
+- **Connecteur** `src/server/integrations/keystone/project-numbers.ts` (`reserveChronoNumber`), règles pures
+  `src/domain/chrono-numbers.ts` (demande, lecture de la réponse, numéro simulé). Mode `MODULUS_KEYSTONE_NUMBERS` : `off` (défaut,
+  saisie comme avant), `simulation` (numéro calculé dans Modulus, au-delà du plus grand qu'il tient, 900 au moins ; rien ne sort),
+  `api` (`MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` = la clé `modulus=` de Keystone ; `Authorization: Bearer`, ou `X-Api-Key`
+  derrière l'authentification basique de l'hébergeur ; variables validées au démarrage, clé masquée).
+- **Commande** (`recordOrderAction`) : pour une affaire de pièces, l'appel a lieu **avant** la transaction d'écriture (lecture de
+  l'affaire et contrôles d'abord : offre envoyée, affaire ouverte, date, code court du client) ; référence envoyée
+  `AF-AAAA-NNNN/<lettre>`, code client = `code3` du registre ; Keystone injoignable ou refusant : message clair, rien n'est écrit ;
+  le numéro réservé est celui de la configuration vendue et de la demande à Vector, journalisé (« réservé dans Keystone » ou
+  « donné par la simulation »). Le panneau « Enregistrer la commande » n'a plus le champ du numéro hors `off`.
+- Client sans code court : refus (DMO-1-e). Jeu de démonstration : Veldspar Quarries prend le code court `VLD` (ajouté aussi par
+  `npm run db:demo-topup`).
+- Vector n'appelle pas la réservation : une demande de pièce de rechange vient toujours d'une commande de Modulus, qui porte déjà
+  le numéro ; un appel de Vector en réserverait un second.
+- Tests : `src/domain/chrono-numbers.test.ts`, `src/server/integrations/keystone/project-numbers.test.ts`, bloc « chrono number
+  reserved in Keystone » de `src/features/commerce/actions.test.ts`, configuration, top-up.
+- Exploitation : poser `PROJECT_NUMBERS_KEYS` dans Keystone (`modulus=<clé>`), puis `MODULUS_KEYSTONE_NUMBERS=api`,
+  `MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` dans Modulus.

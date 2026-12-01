@@ -115,6 +115,22 @@ describe('parseConfig', () => {
     expect(vars(parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://bot:h0st-pass@vector.example', VECTOR_API_TOKEN: token }).errors)).toEqual(['VECTOR_API_TOKEN']);
   });
 
+  it('the chrono number reserved in Keystone (DK-3): off by default; api needs the address and the key; the key is a secret', () => {
+    expect(parse({}).config.keystoneNumbers).toEqual({ mode: 'off', url: null, key: null });
+    expect(parse({ MODULUS_KEYSTONE_NUMBERS: 'simulation' }).config.keystoneNumbers.mode).toBe('simulation');
+    expect(vars(parse({ MODULUS_KEYSTONE_NUMBERS: 'yes' }).errors)).toEqual(['MODULUS_KEYSTONE_NUMBERS']);
+    const missing = parse({ MODULUS_KEYSTONE_NUMBERS: 'api' });
+    expect(vars(missing.errors)).toEqual(['MODULUS_KEYSTONE_URL', 'MODULUS_KEYSTONE_KEY']);
+    expect(missing.config.keystoneNumbers.mode).toBe('off');
+    expect(vars(parse({ MODULUS_KEYSTONE_NUMBERS: 'api', MODULUS_KEYSTONE_URL: 'https://keystone.example', MODULUS_KEYSTONE_KEY: 'short' }).errors)).toEqual(['MODULUS_KEYSTONE_KEY']);
+    const key = 'k'.repeat(24);
+    const ok = parse({ MODULUS_KEYSTONE_NUMBERS: 'api', MODULUS_KEYSTONE_URL: 'https://bot:h0st-pass@keystone.example/', MODULUS_KEYSTONE_KEY: key });
+    expect(ok.errors).toEqual([]);
+    expect(ok.config.keystoneNumbers).toEqual({ mode: 'api', url: 'https://bot:h0st-pass@keystone.example', key });
+    expect(ok.config.secrets).toEqual(expect.arrayContaining([key, 'h0st-pass']));
+    expect(vars(parse({ NODE_ENV: 'production', MODULUS_AUTH: 'demo', MODULUS_KEYSTONE_NUMBERS: 'simulation' }).warnings)).toContain('MODULUS_KEYSTONE_NUMBERS');
+  });
+
   it('redactUrl hides the password; every variable is known', () => {
     expect(redactUrl(DB)).toBe('postgres://modulus_app:***@db:5432/atrium');
     expect(redactUrl('nope')).toBe('[invalid URL]');

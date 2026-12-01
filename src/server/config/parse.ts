@@ -34,6 +34,13 @@ export const DEFAULT_MAIL_FROM = 'modulus@groupe.example';
 export const VECTOR_MODES = ['off', 'simulation', 'api'] as const;
 export type VectorMode = (typeof VECTOR_MODES)[number];
 
+/**
+ * The project number of the chrono of a spare-parts order (DMO-1-a, DK-3 of Keystone): off (default, typed at the order),
+ * simulation (computed in Modulus, nothing leaves), api (reserved in Keystone by POST /api/v1/project-numbers).
+ */
+export const KEYSTONE_NUMBERS_MODES = ['off', 'simulation', 'api'] as const;
+export type KeystoneNumbersMode = (typeof KEYSTONE_NUMBERS_MODES)[number];
+
 /** The PostgreSQL database (Modulus runs on PostgreSQL only), through a node-postgres pool, migrated and seeded by `npm run db:migrate`. */
 export interface DatabaseConfig {
   url: string;
@@ -68,6 +75,12 @@ export interface ModulusConfig {
    * <url>/api/v1/shipment-requests with the bearer `token` and / or the HMAC `secret` (X-Modulus-Timestamp, X-Modulus-Signature).
    */
   vector: { mode: VectorMode; url: string | null; token: string | null; secret: string | null };
+  /**
+   * The chrono number of a spare-parts order (DMO-1-a, DK-3). `mode` off: typed by the account manager; simulation: computed in
+   * Modulus; api: reserved in Keystone (POST <url>/api/v1/project-numbers, Modulus's `key` of Keystone's PROJECT_NUMBERS_KEYS),
+   * before the order's transaction.
+   */
+  keystoneNumbers: { mode: KeystoneNumbersMode; url: string | null; key: string | null };
   /** Secret values present in the environment: the logger masks them wherever they appear. */
   secrets: string[];
 }
@@ -154,13 +167,16 @@ const VARS = {
   VECTOR_API_URL: httpUrl.optional(),
   VECTOR_API_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
   VECTOR_API_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  MODULUS_KEYSTONE_NUMBERS: z.enum(KEYSTONE_NUMBERS_MODES, { message: 'must be "off", "simulation" or "api"' }).optional(),
+  MODULUS_KEYSTONE_URL: httpUrl.optional(),
+  MODULUS_KEYSTONE_KEY: z.string().min(16, 'must be at least 16 characters').optional(),
 } as const;
 
 export type ConfigVariable = keyof typeof VARS;
 /** Every variable the configuration reads (the cache key of src/server/config/index.ts). */
 export const CONFIG_VARIABLES = Object.keys(VARS) as ConfigVariable[];
 /** Variables whose value is a secret (masked in logs, never echoed in messages). */
-const SECRET_VARIABLES: ConfigVariable[] = ['MODULUS_SESSION_SECRET', 'MATRIX_TOKEN', 'ENTRA_CLIENT_SECRET', 'VECTOR_API_TOKEN', 'VECTOR_API_SECRET'];
+const SECRET_VARIABLES: ConfigVariable[] = ['MODULUS_SESSION_SECRET', 'MATRIX_TOKEN', 'ENTRA_CLIENT_SECRET', 'VECTOR_API_TOKEN', 'VECTOR_API_SECRET', 'MODULUS_KEYSTONE_KEY'];
 
 type Values = { [K in ConfigVariable]: z.output<(typeof VARS)[K]> };
 
@@ -270,7 +286,16 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
   }
   if (production && vectorMode === 'simulation')
     warnings.push({ variable: 'MODULUS_VECTOR', message: 'is "simulation" in production: the shipment requests are recorded as sent but Vector receives nothing' });
-  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL), urlPassword(v.VECTOR_API_URL)].filter((s): s is string => !!s && s.length >= 4);
+  // The chrono number reserved in Keystone (DK-3): api needs Keystone's address and Modulus's key.
+  let keystoneNumbersMode: KeystoneNumbersMode = v.MODULUS_KEYSTONE_NUMBERS ?? 'off';
+  if (keystoneNumbersMode === 'api') {
+    if (!v.MODULUS_KEYSTONE_URL && !errors.some((e) => e.variable === 'MODULUS_KEYSTONE_URL')) errors.push({ variable: 'MODULUS_KEYSTONE_URL', message: 'is required with MODULUS_KEYSTONE_NUMBERS=api' });
+    if (!v.MODULUS_KEYSTONE_KEY && !errors.some((e) => e.variable === 'MODULUS_KEYSTONE_KEY')) errors.push({ variable: 'MODULUS_KEYSTONE_KEY', message: 'is required with MODULUS_KEYSTONE_NUMBERS=api' });
+    if (!v.MODULUS_KEYSTONE_URL || !v.MODULUS_KEYSTONE_KEY) keystoneNumbersMode = 'off';
+  }
+  if (production && keystoneNumbersMode === 'simulation')
+    warnings.push({ variable: 'MODULUS_KEYSTONE_NUMBERS', message: 'is "simulation" in production: the chrono numbers of the spare-parts orders are not reserved in Keystone' });
+  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL), urlPassword(v.VECTOR_API_URL), urlPassword(v.MODULUS_KEYSTONE_URL)].filter((s): s is string => !!s && s.length >= 4);
 
   return {
     errors,
@@ -291,6 +316,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
         from: v.MODULUS_MAIL_FROM ?? DEFAULT_MAIL_FROM,
       },
       vector: { mode: vectorMode, url: v.VECTOR_API_URL ?? null, token: v.VECTOR_API_TOKEN ?? null, secret: v.VECTOR_API_SECRET ?? null },
+      keystoneNumbers: { mode: keystoneNumbersMode, url: v.MODULUS_KEYSTONE_URL ?? null, key: v.MODULUS_KEYSTONE_KEY ?? null },
       seed: v.MODULUS_SEED ?? 'demo',
       seedExplicit: v.MODULUS_SEED != null,
       clock: v.MODULUS_CLOCK ?? null,

@@ -50,11 +50,16 @@ Coolify, sur le serveur PostgreSQL commun de la suite Atrium.
   Modulus se prouve auprès de Vector par la **signature** seulement : poser `VECTOR_API_SECRET` (≥ 32 caractères, le secret donné
   par Vector) et **ne pas** poser `VECTOR_API_TOKEN` (refusé au démarrage avec une telle adresse). Les identifiants ne sont jamais
   journalisés ni affichés (masqués dans les erreurs gardées et dans l'état de la configuration vendue).
+- **Numéro du chrono d'une commande de pièces réservé dans Keystone** (`MODULUS_KEYSTONE_NUMBERS=api`, DMO-1-a, DK-3 de Keystone) :
+  `MODULUS_KEYSTONE_URL=https://<hôte de Keystone>` (derrière l'authentification basique de l'hébergeur :
+  `https://<utilisateur>:<mot de passe>@<hôte>`, la clé part alors en `X-Api-Key`) et `MODULUS_KEYSTONE_KEY` = la clé de Modulus
+  posée dans `PROJECT_NUMBERS_KEYS` de Keystone (`modulus=<clé>`, ≥ 16 caractères). Sans ces variables (`off`, défaut), le
+  commercial saisit le numéro comme avant.
 - Variante Docker Compose sur le serveur commun (installation directe ou Coolify « Docker Compose ») : `deploy/compose.shared.yaml`.
 
 Variables (noms seulement ; toutes décrites dans `.env.example`) : `DATABASE_URL`, `MODULUS_SINGLE_CONTAINER`, `MODULUS_SEED`,
 `MODULUS_AUTH`, `MODULUS_CLOCK`, puis, pour la connexion réelle par Clavis : `MODULUS_SESSION_SECRET`, `ENTRA_ISSUER`,
 `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `MODULUS_ACCESS_FROM_CLAVIS` ; facultatives : `MODULUS_BACKUP_DIR`,
 `MATRIX_URL`, `MATRIX_TOKEN`, `NEXT_PUBLIC_KEYSTONE_URL`, `NEXT_PUBLIC_CODEX_URL` (au build), `LOG_LEVEL`, `MODULUS_VECTOR`, `VECTOR_API_URL`, `VECTOR_API_SECRET`
-(`VECTOR_API_TOKEN` seulement sans identifiants dans l'adresse) ; pour
+(`VECTOR_API_TOKEN` seulement sans identifiants dans l'adresse), `MODULUS_KEYSTONE_NUMBERS`, `MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` ; pour
 `deploy/compose.shared.yaml` seulement : `ATRIUM_PG_HOST`, `ATRIUM_PG_DB`, `ATRIUM_PG_PORT`, `ATRIUM_DOCKER_NETWORK`.
