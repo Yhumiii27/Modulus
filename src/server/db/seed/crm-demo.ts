@@ -75,7 +75,7 @@ export const DEMO_CUSTOMERS: readonly CustomerSeed[] = [
   { code: 'VOLTA-PROC', name: 'Volta Process Services', kind: 'external', country: 'GH', city: 'Takoradi', segment: 'other', status: 'prospect', source: 'modulus', owner: 'Hugo Lemaire', created: '2026-11-12',
     sites: [],
     contacts: [['Kwame Mensah', 'Operations director', 'decision_maker', 'k.mensah@volta-process.example', '+233 31 000 0010', undefined, true]] },
-  { code: 'VELDSPAR', name: 'Veldspar Quarries', kind: 'external', country: 'ZA', city: 'Pretoria', segment: 'quarry', status: 'prospect', source: 'modulus', owner: 'Hugo Lemaire', created: '2025-06-10',
+  { code: 'VELDSPAR', name: 'Veldspar Quarries', kind: 'external', country: 'ZA', city: 'Pretoria', segment: 'quarry', status: 'prospect', source: 'modulus', owner: 'Hugo Lemaire', created: '2025-06-10', code3: 'VLD',
     sites: [['RIETFONTEIN', 'Carrière de Rietfontein', 'quarry', 'Gauteng', 1400]],
     contacts: [['Anika Pretorius', 'Quarry manager', 'operations', 'a.pretorius@veldspar.example', '+27 12 000 0010', 'RIETFONTEIN', true],
       ['Sipho Nkosi', 'Finance director', 'decision_maker', 's.nkosi@veldspar.example', null]] },

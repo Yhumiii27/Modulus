@@ -18,6 +18,7 @@ async function main(): Promise<void> {
     console.log([
       'Demonstration data set completed:',
       `  spare-parts deal AF-2026-0052 (Veldspar Quarries, offer A, order VLD-112, shipment request queued for Vector): ${r.sparePartsDeal}`,
+      `  short code VLD of Veldspar Quarries (chrono numbers reserved in Keystone, DK-3): ${r.sparePartsCode3}`,
     ].join('\n'));
   } finally {
     await h.close().catch(() => null);

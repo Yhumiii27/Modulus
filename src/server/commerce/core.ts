@@ -61,7 +61,7 @@ export async function sendOffer(t: Tx, w: ModulusWorld, offer: OfferRow, a: Acto
 
 /**
  * Records the order: sold configuration v1 = frozen copy of the offer retained; the offer accepted, the others declined, the deal
- * won. An order of spare parts (DMO-1) carries the project number of the chrono (entered until Keystone reserves it, DK-3) and the
+ * won. An order of spare parts (DMO-1) carries the project number of the chrono (reserved in Keystone by the caller, DK-3, or typed) and the
  * date the parts are needed, never a Keystone project; it queues, in the same transaction, the creation of its shipment request
  * in Vector (outbox, sent by the job `vector-outbox` according to MODULUS_VECTOR).
  */
