@@ -146,6 +146,94 @@ describe('spare parts (DMO-1)', () => {
   });
 });
 
+describe('chrono number reserved in Keystone (DMO-1-a, DK-3)', () => {
+  /** A spare-parts deal of Veldspar (short code VLD) with offer A sent, ready to be ordered. */
+  async function readyDeal(need: string) {
+    const A = await import('./actions');
+    const { customers } = await import('@/server/db/schema');
+    actAs('sales', 'Hugo Lemaire');
+    const [veldspar] = await t.db.select().from(customers).where(eq(customers.code, 'VELDSPAR'));
+    expect(await A.createDealAction(null, fd({ kind: 'spare_parts', saleCase: '3', customer: veldspar.id, site: 'Carrière de Rietfontein', need, probability: '80' }))).toEqual({ ok: true });
+    const [d] = await t.db.select().from(deals).where(and(eq(deals.kind, 'spare_parts'), eq(deals.need, need)));
+    expect(await A.savePartAction(null, fd({ ref: d.ref, article: 'ART-930102', designation: 'Kit de joints de vanne', quantity: '4', unit: 'u', sale: '0.12', weeks: '1' }))).toEqual({ ok: true });
+    expect(await A.createOfferAction(null, fd({ ref: d.ref, discount: '0', validity: '30', currency: 'EUR' }))).toEqual({ ok: true });
+    expect(await A.sendOfferAction(null, fd({ ref: d.ref, letter: 'A' }))).toEqual({ ok: true });
+    return d.ref;
+  }
+  const soldOf = async (ref: string) => {
+    const [d] = await t.db.select().from(deals).where(eq(deals.ref, ref));
+    return (await t.db.select().from(soldConfigurations).where(eq(soldConfigurations.dealId, d.id)))[0];
+  };
+
+  it('simulation: the number is given at the order, nothing typed; the audit says it is not reserved in Keystone', async () => {
+    vi.stubEnv('MODULUS_KEYSTONE_NUMBERS', 'simulation');
+    try {
+      const A = await import('./actions');
+      const ref = await readyDeal('Joints (simulation)');
+      expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-SIM-1' }))).toEqual({ ok: true });
+      const cv = await soldOf(ref);
+      expect(cv.chronoNumber).toMatch(/^VLD-9\d\d$/);
+      const [m] = await t.db.select().from(outbox).where(and(eq(outbox.target, 'vector'), eq(outbox.objectRef, cv.ref)));
+      expect(m.payload).toMatchObject({ chronoNumber: cv.chronoNumber });
+      const rows = await t.db.select().from(auditEntries).where(eq(auditEntries.objectRef, ref));
+      expect(rows.some((r) => r.change.includes(`${cv.chronoNumber} given by the simulation`))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('api: Keystone unavailable or refusing records nothing; then the number reserved by Keystone is the order’s', async () => {
+    vi.stubEnv('MODULUS_KEYSTONE_NUMBERS', 'api');
+    vi.stubEnv('MODULUS_KEYSTONE_URL', 'https://keystone.example');
+    vi.stubEnv('MODULUS_KEYSTONE_KEY', 'modulus-key-0123456789');
+    const bodies: unknown[] = [];
+    let answer: () => Response = () => { throw new Error('connect ECONNREFUSED'); };
+    vi.stubGlobal('fetch', async (url: string, init: { body: string; headers: Record<string, string> }) => {
+      expect(url).toBe('https://keystone.example/api/v1/project-numbers');
+      expect(init.headers.Authorization).toBe('Bearer modulus-key-0123456789');
+      bodies.push(JSON.parse(init.body));
+      return answer();
+    });
+    try {
+      const A = await import('./actions');
+      const ref = await readyDeal('Joints (Keystone)');
+      const order = fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-KS-1' });
+      expect(await A.recordOrderAction(null, order)).toEqual({ ok: false, error: 'Keystone cannot reserve the project number of the chrono now: the order is not recorded, try again in a moment' });
+      answer = () => Response.json({ ok: false, error: 'Invalid API key' }, { status: 401 });
+      expect(await A.recordOrderAction(null, order)).toEqual({ ok: false, error: 'Keystone refused to reserve the project number of the chrono: the order is not recorded (see the administrator)' });
+      expect(await soldOf(ref)).toBeUndefined();
+      answer = () => Response.json({ ok: true, reservation: { number: '#131', code: 'VLD-131', clientCode3: 'VLD' } }, { status: 201 });
+      expect(await A.recordOrderAction(null, order)).toEqual({ ok: true });
+      expect(bodies.at(-1)).toEqual({ clientCode3: 'VLD', clientName: 'Veldspar Quarries', purpose: `Spare parts — ${ref} · A — Joints (Keystone)`, reference: `${ref}/A` });
+      expect((await soldOf(ref)).chronoNumber).toBe('VLD-131');
+      const rows = await t.db.select().from(auditEntries).where(eq(auditEntries.objectRef, ref));
+      expect(rows.some((r) => r.change === 'project number of the chrono VLD-131 reserved in Keystone')).toBe(true);
+      // The order is recorded: a second one is refused before Keystone is called.
+      const calls = bodies.length;
+      expect(await A.recordOrderAction(null, order)).toEqual({ ok: false, error: 'The deal is closed' });
+      expect(bodies).toHaveLength(calls);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a customer without a short code is refused before Keystone is called', async () => {
+    vi.stubEnv('MODULUS_KEYSTONE_NUMBERS', 'simulation');
+    const { customers } = await import('@/server/db/schema');
+    try {
+      const A = await import('./actions');
+      const ref = await readyDeal('Joints (sans code)');
+      await t.db.update(customers).set({ code3: null }).where(eq(customers.code, 'VELDSPAR'));
+      expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-X' })))
+        .toEqual({ ok: false, error: 'The customer has no three-letter code: give it in the customer register, Keystone keys the project number by it' });
+    } finally {
+      await t.db.update(customers).set({ code3: 'VLD' }).where(eq(customers.code, 'VELDSPAR'));
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('quotation requests (docs/spec/03)', () => {
   it('opened on a deal, qualified once complete, estimated, answered: the specific option joins the line', async () => {
     const A = await import('./actions');

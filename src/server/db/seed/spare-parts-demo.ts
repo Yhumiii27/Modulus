@@ -2,10 +2,10 @@
 // (activity of 14 Oct 2026); offer A sent, then ordered with the project number of the chrono; the order queues the creation
 // of its shipment request in Vector (sent by the job when MODULUS_VECTOR is simulation or api). Shared by the seed (./demo.ts)
 // and the top-up of an existing demonstration database (./demo-topup.ts), so both build it with the same code paths.
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus } from '@/server/commerce/world';
-import { dealMembers, dealParts, deals, offers } from '../schema';
+import { customers, dealMembers, dealParts, deals, offers } from '../schema';
 import type { Tx } from '../types';
 
 type Id = string;
@@ -15,6 +15,22 @@ export const SPARE_PARTS_DEAL_REF = 'AF-2026-0052';
 export const SPARE_PARTS_CUSTOMER = 'VELDSPAR';
 export const SPARE_PARTS_SITE = 'RIETFONTEIN';
 export const SPARE_PARTS_OWNER = 'Hugo Lemaire';
+/** Veldspar's short code (the code Keystone keys its projects by): the chrono numbers of its orders are VLD-nnn (DK-3). */
+export const SPARE_PARTS_CODE3 = 'VLD';
+
+/**
+ * Gives Veldspar its short code when it has none and no other customer holds it (DK-3: the chrono number is reserved in Keystone
+ * by this code). Shared by the CRM seed's data and the top-up. Returns whether it changed something.
+ */
+export async function giveSparePartsCustomerCode3(tx: Tx): Promise<'added' | 'already there' | `skipped: ${string}`> {
+  const [c] = await tx.select({ id: customers.id, code3: customers.code3 }).from(customers).where(eq(customers.code, SPARE_PARTS_CUSTOMER));
+  if (!c) return `skipped: customer ${SPARE_PARTS_CUSTOMER} missing`;
+  if (c.code3) return 'already there';
+  const [holder] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.code3, SPARE_PARTS_CODE3));
+  if (holder) return `skipped: ${SPARE_PARTS_CODE3} is another customer's code`;
+  await tx.update(customers).set({ code3: SPARE_PARTS_CODE3, updatedAt: new Date() }).where(and(eq(customers.id, c.id), isNull(customers.code3)));
+  return 'added';
+}
 
 const PARTS = [
   [1, 'ART-930101', 'Garniture mécanique de pompe', 2, 'u', 0.6, 3],

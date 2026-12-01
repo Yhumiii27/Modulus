@@ -14,6 +14,7 @@ import {
   ANSWER_TYPES, BUDGET_POSTS, CONDITION_OPS, CURRENCIES, DEAL_KINDS, DEAL_ORIGINS, DELTA_OPS, ESTIMATE_CLASSES, FEASIBILITIES, FORMATS, KNOWHOW_LEVELS, LOSS_REASONS,
   OPTION_CATEGORIES, QUESTION_THEMES, RULE_KINDS, TEAM_ROLES, UNITS, familyKey, isHourPost, type DealState,
 } from '@/domain/vocab';
+import { chronoReservationOf } from '@/domain/chrono-numbers';
 import { amend, offerReview, recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus, type ModulusWorld } from '@/server/commerce/world';
 import { Refusal, all, audit, bool, isoDay, nextRef, num, opt, reasonOf, run, str, tx, viewerWith, type ActionResult } from '@/server/commerce/write';
@@ -23,6 +24,10 @@ import {
   outbox, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
 } from '@/server/db/schema';
 import type { Tx } from '@/server/db/types';
+import { getConfig } from '@/server/config';
+import { getDb } from '@/server/db/client';
+import { reserveChronoNumber } from '@/server/integrations/keystone/project-numbers';
+import { log } from '@/server/log';
 import type { Viewer } from '@/server/viewer';
 
 type Prev = ActionResult | null;
@@ -617,13 +622,50 @@ export async function recordOrderAction(_: Prev, fd: FormData): Promise<ActionRe
       orderedOn: isoDay, customerRef: z.string().min(2, 'The customer’s order reference is required').max(60), project: z.string().regex(FORMATS.keystoneProject, 'Keystone project code: capitals, digits and dashes').nullable(),
       chrono: z.string().regex(FORMATS.chronoNumber, 'Project number: three capitals, a dash and the chrono number (ABC-123)').nullable(), neededOn: isoDay.nullable(),
     }).parse({ orderedOn: str(fd, 'orderedOn'), customerRef: str(fd, 'customerRef'), project: opt(fd, 'project')?.toUpperCase() ?? null, chrono: opt(fd, 'chrono')?.toUpperCase() ?? null, neededOn: opt(fd, 'neededOn') });
+    const letter = str(fd, 'letter');
+    // DMO-1-a, DK-3: with MODULUS_KEYSTONE_NUMBERS on, the chrono number of a spare-parts order is reserved in Keystone, BEFORE the
+    // write transaction (a network call never holds it open); Keystone answers a retry of the same order with the same number.
+    const numbers = getConfig().keystoneNumbers;
+    let chrono = i.chrono;
+    let reserved: { code: string; via: 'api' | 'simulation'; duplicate: boolean } | null = null;
+    if (numbers.mode !== 'off') {
+      const ask = await tx(async (t, today) => {
+        const w = await world(t, today);
+        const d = dealFor(w, v, ref);
+        if (d.kind !== 'spare_parts') return null;
+        if (i.orderedOn > today) throw new Refusal('The order date is in the future');
+        if (d.state !== 'offer_sent' && d.state !== 'quoting') throw new Refusal('The deal is closed');
+        const o = (w.offersOf.get(d.id) ?? []).find((x) => x.letter === letter);
+        if (!o) throw new Refusal('Offer not found');
+        if (o.state !== 'sent') throw new Refusal('Only a sent offer can be ordered');
+        const c = w.customerBy.get(d.customerId);
+        if (!c?.code3) throw new Refusal('The customer has no three-letter code: give it in the customer register, Keystone keys the project number by it');
+        return chronoReservationOf({ dealRef: d.ref, offerLetter: o.letter, customer: { code3: c.code3, name: c.name }, need: d.need });
+      });
+      if (ask) {
+        const r = await reserveChronoNumber(await getDb(), numbers, ask);
+        if (!r.ok) {
+          log.warn('Chrono number not reserved in Keystone', { component: 'keystone-numbers', deal: ref, reason: r.reason, error: r.error });
+          throw new Refusal(r.reason === 'refused'
+            ? 'Keystone refused to reserve the project number of the chrono: the order is not recorded (see the administrator)'
+            : 'Keystone cannot reserve the project number of the chrono now: the order is not recorded, try again in a moment');
+        }
+        reserved = { code: r.code, via: r.via, duplicate: r.duplicate };
+        chrono = r.code;
+      }
+    }
     await tx(async (t, today) => {
       if (i.orderedOn > today) throw new Refusal('The order date is in the future');
       const w = await world(t, today);
       const d = dealFor(w, v, ref);
-      const o = (w.offersOf.get(d.id) ?? []).find((x) => x.letter === str(fd, 'letter'));
+      const o = (w.offersOf.get(d.id) ?? []).find((x) => x.letter === letter);
       if (!o) throw new Refusal('Offer not found');
-      await recordOrder(t, w, o, actorOf(v), { orderedOn: i.orderedOn, customerOrderRef: i.customerRef, keystoneProject: i.project, chronoNumber: i.chrono, neededOn: i.neededOn });
+      await recordOrder(t, w, o, actorOf(v), { orderedOn: i.orderedOn, customerOrderRef: i.customerRef, keystoneProject: i.project, chronoNumber: chrono, neededOn: i.neededOn });
+      if (reserved)
+        await audit(t, v, {
+          objectRef: d.ref, area: 'Connectors', entityType: 'deal', entityId: d.id,
+          change: `project number of the chrono ${reserved.code} ${reserved.via === 'api' ? `reserved in Keystone${reserved.duplicate ? ' (already held by this order)' : ''}` : 'given by the simulation (not reserved in Keystone)'}`,
+        });
     });
   }, [...dealPaths(ref), '/sold']);
 }

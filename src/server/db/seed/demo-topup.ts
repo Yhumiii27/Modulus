@@ -3,13 +3,15 @@
 // This adds, in the caller's transaction, only what is missing, without changing or removing anything that exists; a second
 // run adds nothing. Refused on a database not seeded with the demonstration data set. Parts covered today:
 //   - the spare-parts deal of DMO-1 (AF-2026-0052, ./spare-parts-demo.ts — the same code as the seed): skipped when its
-//     reference is taken, or when the customer register predates the CRM (customer VELDSPAR or Hugo Lemaire missing).
+//     reference is taken, or when the customer register predates the CRM (customer VELDSPAR or Hugo Lemaire missing);
+//   - Veldspar's short code VLD (DK-3: the chrono number of a spare-parts order is reserved in Keystone by this code), when it
+//     has none and no other customer holds it.
 import { and, eq, sql } from 'drizzle-orm';
 import { counters, customerSites, customers, deals, users } from '../schema';
 import type { Tx } from '../types';
 import { readSeedRecord } from './mode';
 import { DEMO_COLLEAGUES, DEMO_PERSONAS } from './personas';
-import { SPARE_PARTS_CUSTOMER, SPARE_PARTS_DEAL_REF, SPARE_PARTS_OWNER, SPARE_PARTS_SITE, seedSparePartsDeal } from './spare-parts-demo';
+import { giveSparePartsCustomerCode3, SPARE_PARTS_CUSTOMER, SPARE_PARTS_DEAL_REF, SPARE_PARTS_OWNER, SPARE_PARTS_SITE, seedSparePartsDeal } from './spare-parts-demo';
 
 export class NotADemoDatabaseError extends Error {
   constructor(found: string | null) {
@@ -25,6 +27,8 @@ export type PartOutcome = 'added' | 'already there' | `skipped: ${string}`;
 export interface TopUpResult {
   /** The spare-parts deal AF-2026-0052 (DMO-1). */
   sparePartsDeal: PartOutcome;
+  /** Veldspar's short code VLD (DK-3). */
+  sparePartsCode3: PartOutcome;
 }
 
 /** Raises a counter to at least `value` (never lowers it). */
@@ -52,5 +56,6 @@ async function topUpSparePartsDeal(tx: Tx): Promise<PartOutcome> {
 export async function topUpDemo(tx: Tx): Promise<TopUpResult> {
   const seed = await readSeedRecord(tx);
   if (seed?.mode !== 'demo') throw new NotADemoDatabaseError(seed?.mode ?? null);
-  return { sparePartsDeal: await topUpSparePartsDeal(tx) };
+  const sparePartsDeal = await topUpSparePartsDeal(tx);
+  return { sparePartsDeal, sparePartsCode3: await giveSparePartsCustomerCode3(tx) };
 }

@@ -868,5 +868,10 @@
   "An order of spare parts has no amendment: open a new deal": "Une commande de pièces de rechange n’a pas d’avenant : ouvrez une nouvelle affaire",
   "Spare parts have no Keystone project: they carry the project number of the chrono": "Les pièces de rechange n’ont pas de projet Keystone : elles portent le numéro de projet du chrono",
   "Only a shipment request refused by Vector is queued again": "Seule une demande d’expédition refusée par Vector se remet en file",
-  "A spare-parts deal has no machine to quote an option for": "Une affaire de pièces de rechange n’a pas de machine pour chiffrer une option"
+  "A spare-parts deal has no machine to quote an option for": "Une affaire de pièces de rechange n’a pas de machine pour chiffrer une option",
+  "The customer has no three-letter code: give it in the customer register, Keystone keys the project number by it": "Le client n’a pas de code à trois lettres : donnez-le dans le registre des clients, Keystone en tire le numéro de projet",
+  "Keystone refused to reserve the project number of the chrono: the order is not recorded (see the administrator)": "Keystone a refusé de réserver le numéro de projet du chrono : la commande n’est pas enregistrée (voir l’administrateur)",
+  "Keystone cannot reserve the project number of the chrono now: the order is not recorded, try again in a moment": "Keystone ne peut pas réserver le numéro de projet du chrono pour l’instant : la commande n’est pas enregistrée, réessayez dans un moment",
+  "Project number (chrono): reserved in Keystone when the order is recorded; never a Keystone project": "Numéro de projet (chrono) : réservé dans Keystone à l’enregistrement de la commande ; jamais un projet Keystone",
+  "Project number (chrono): given by the simulation when the order is recorded (not reserved in Keystone)": "Numéro de projet (chrono) : donné par la simulation à l’enregistrement de la commande (non réservé dans Keystone)"
 }

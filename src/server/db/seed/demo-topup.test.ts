@@ -39,6 +39,7 @@ describe('db:demo-topup', () => {
     expect(await older.db.$count(deals, eq(deals.ref, 'AF-2026-0052'))).toBe(0);
     const r = await older.db.transaction((tx) => topUpDemo(tx));
     expect(r.sparePartsDeal).toBe('added');
+    expect(r.sparePartsCode3).toBe('already there');
 
     const [d] = await older.db.select().from(deals).where(eq(deals.ref, 'AF-2026-0052'));
     expect(d).toMatchObject({ kind: 'spare_parts', state: 'won', saleCase: 3, ownerName: 'Hugo Lemaire' });
@@ -68,7 +69,16 @@ describe('db:demo-topup', () => {
     const before = await counts(older);
     const r = await older.db.transaction((tx) => topUpDemo(tx));
     expect(r.sparePartsDeal).toBe('already there');
+    expect(r.sparePartsCode3).toBe('already there');
     expect(await counts(older)).toEqual(before);
+  });
+
+  it('gives Veldspar its short code VLD on a register that lacks it (DK-3), once', async () => {
+    await older.db.update(customers).set({ code3: null }).where(eq(customers.code, 'VELDSPAR'));
+    expect((await older.db.transaction((tx) => topUpDemo(tx))).sparePartsCode3).toBe('added');
+    const [c] = await older.db.select({ code3: customers.code3 }).from(customers).where(eq(customers.code, 'VELDSPAR'));
+    expect(c.code3).toBe('VLD');
+    expect((await older.db.transaction((tx) => topUpDemo(tx))).sparePartsCode3).toBe('already there');
   });
 
   it('adds nothing to a database seeded with the current data set and never lowers a counter', async () => {
