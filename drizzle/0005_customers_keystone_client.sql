@@ -1,0 +1,3 @@
+ALTER TABLE "modulus"."customers" ADD COLUMN "keystone_client_id" uuid;--> statement-breakpoint
+ALTER TABLE "modulus"."customers" ADD CONSTRAINT "customers_keystone_client_id_unique" UNIQUE("keystone_client_id");--> statement-breakpoint
+ALTER TABLE "modulus"."customers" ADD CONSTRAINT "customers_keystone_check" CHECK ("modulus"."customers"."keystone_client_id" is null or "modulus"."customers"."source" = 'keystone');

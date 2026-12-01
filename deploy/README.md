@@ -32,6 +32,17 @@ Coolify, sur le serveur PostgreSQL commun de la suite Atrium.
   déjà prise est laissée telle quelle ; le compteur des affaires n'est jamais baissé), puis affiche ce qu'elle a ajouté. La
   relancer n'ajoute rien. Refusée sur une base créée avec `MODULUS_SEED=production`. Installation directe : la même commande dans
   le dossier de l'application, avec `DATABASE_URL` de `/etc/atrium/modulus.env` (aujourd'hui le dossier actuel du serveur).
+- **Reprise unique des clients de Keystone** (D-22, `npm run clients:import-keystone`) : une fois, quand Matrix a publié
+  `keystone.pub_clients` pour `modulus_app` (lien de lecture M-3), **avant** que Keystone ne passe `MODULUS_SOURCE=server`.
+  Coolify › ressource Modulus › *Terminal* › conteneur de l'application :
+  1. `npm run clients:import-keystone` — essai à blanc : affiche les clients à créer, ceux déjà connus de Modulus (jamais
+     modifiés) et ceux ignorés avec la raison ; n'écrit rien. Lire les lignes « WARNING Keystone will not link it » : aligner
+     le nom ou le `code3` de ces fiches dans Modulus avant de continuer.
+  2. `npm run clients:import-keystone -- --apply` (ajouter `--country MA`… si les clients ne sont pas en France ; défaut `FR`,
+     `keystone.pub_clients` ne publie pas le pays) — crée les clients manquants en une transaction (statut client, origine
+     « Repris de Keystone », journal et audit), puis affiche le bilan. La relancer ne crée rien.
+  Vue illisible (non publiée, droit manquant) : message clair, rien n'est écrit. Installation directe : la même commande dans le
+  dossier de l'application, avec `DATABASE_URL` de `/etc/atrium/modulus.env` (aujourd'hui le dossier actuel du serveur).
 - **Envoi des demandes d'expédition à Vector** (`MODULUS_VECTOR=api`, pièces de rechange, DMO-1) : Vector est lui aussi derrière
   l'authentification HTTP basique de l'hébergeur. Les identifiants de l'hôte se mettent dans l'adresse :
   `VECTOR_API_URL=https://<utilisateur>:<mot de passe>@<hôte de Vector>` (caractères spéciaux encodés : `@` → `%40`, `:` → `%3A`).

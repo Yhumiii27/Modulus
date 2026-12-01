@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --conditions=react-server scripts/db-migrate.ts",
     "db:demo-topup": "tsx --conditions=react-server scripts/db-demo-topup.ts",
+    "clients:import-keystone": "tsx --conditions=react-server scripts/clients-import-keystone.ts",
     "test": "vitest run",
     "db:local": "tsx scripts/db-local.ts",
     "test:smoke": "tsx tests/smoke/run.ts",
