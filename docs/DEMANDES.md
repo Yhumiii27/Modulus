@@ -35,7 +35,8 @@ autorise la session à modifier ce dépôt) qu'après son « validé ». Les dem
   - **Sans elle** : Keystone garde sa propre liste de clients, saisie deux fois et divergente de celle de Modulus ; la reprise
     des clients existants se fait à la main.
 
-- **M-4** (DMO-1 de Vector, pièces de rechange ; à présenter au propriétaire avant envoi) :
+- **M-4** (DMO-1 de Vector, pièces de rechange). **Envoyée le 1er déc. 2026** (« validé » du propriétaire du même jour) :
+  entrée OUVERTE du `REQUESTS.md` de Matrix, https://github.com/Yhumiii27/Matrix/pull/115.
   - **Demande** : (1) appliquer la publication `modulus.pub_commandes_pieces` d'après la requête de référence
     `PUB_COMMANDES_PIECES` de `src/server/publications/definitions.ts` (21 colonnes, une ligne par article d'une commande de
     pièces de rechange, **sans prix, coût, marge ni remise**) ; (2) lien `vector_app` → `modulus.pub_commandes_pieces`, nature
@@ -48,7 +49,8 @@ autorise la session à modifier ce dépôt) qu'après son « validé ». Les dem
 
 ## Vector
 
-- **DV-1** (DMO-1 ; à présenter au propriétaire avant envoi dans le `REQUESTS.md` de Vector) :
+- **DV-1** (DMO-1). **Envoyée le 1er déc. 2026** (« validé » du propriétaire du même jour) : entrée OUVERTE du
+  `REQUESTS.md` de Vector, https://github.com/Yhumiii27/Vector/pull/8.
   - **Demande** : un point d'entrée `POST /api/v1/shipment-requests` (clé d'un client d'API de Vector en `Authorization:
     Bearer`, et / ou signature `X-Modulus-Timestamp` + `X-Modulus-Signature: v1=<hex HMAC-SHA256(secret, "<horodatage>." +
     corps)>`, convention de la suite) qui crée une demande d'expédition d'origine `spare_part` en brouillon (ou soumise, au
