@@ -86,12 +86,12 @@ Norma).
 ## 4 quater. Pièces de rechange (DMO-1 de Vector, 30 novembre 2026)
 
 Choix faits pour traiter DMO-1 (« validé pour traiter les demandes dans chaque outil », 30 nov. 2026) ; réponse par défaut
-appliquée tant que le propriétaire n'a pas répondu (à reporter dans `decisions/modulus.json` de Norma).
+appliquée tant que le propriétaire n'a pas répondu (à reporter dans `decisions/modulus.json` de Norma). DMO-1-e est décidée (1er déc. 2026).
 
 | Id | Question | Réponse par défaut (appliquée) | Autres choix |
 | --- | --- | --- | --- |
 | DMO-1-a | Qui donne le numéro de projet du chrono d'une commande de pièces ? | **Modulus le réserve dans Keystone à la commande** (DK-3, `POST /api/v1/project-numbers`, construit le 1er déc. 2026) dès que `MODULUS_KEYSTONE_NUMBERS=api` ; avant, et tant que la variable reste à `off` (défaut), le commercial le saisit (forme `ABC-123`, jamais un projet Keystone). Vector ne réserve pas : il reçoit le numéro de Modulus | Vector le réserve à la création de la demande ; saisie seule |
-| DMO-1-e | Une commande de pièces dont le client n'a pas de code court (`code3`) quand la réservation est active | refusée avec un message : le code court se donne dans le registre des clients (Keystone tire le code du projet `ABC-nnn` de ce code) | saisie du numéro permise en secours ; code tiré du nom du client |
+| DMO-1-e | Une commande de pièces dont le client n'a pas de code court (`code3`) quand la réservation est active | **Décidé par le propriétaire le 1er déc. 2026 : choix par défaut confirmé**, la commande est refusée — « Un site qui a besoin de pièces de rechange a forcément un identifiant dans le système puisque cela veut dire que nous avons fait un projet avec eux précédemment. » Le message dit que le code court du client manque dans le registre (Keystone tire le code du projet `ABC-nnn` de ce code). Les clients de démonstration reçoivent tous un code (jeu de démonstration ; `npm run db:demo-topup` pour un serveur existant) | saisie du numéro permise en secours ; code tiré du nom du client |
 | DMO-1-b | La demande d'expédition porte-t-elle une valeur (douane, assurance) ? | non : aucun prix ne sort de Modulus vers Vector ; la valeur déclarée reste à Vector (facture) | la valeur de vente de la commande, réservée aux rôles de Vector qui voient les valeurs |
 | DMO-1-c | Une affaire de pièces de rechange : quels cas de vente, et un avenant ? | cas 2 ou 3 (jamais le cas 1, réservé au besoin machine d'un CAPEX) ; pas d'avenant : une autre commande est une nouvelle affaire | avenant comme une configuration vendue |
 | DMO-1-d | Le budget d'une pièce | calculé du dernier prix d'achat de l'article (simulé jusqu'à K-1), jamais saisi ; le prix de vente est saisi par ligne | une grille de prix des pièces |

@@ -226,7 +226,7 @@ describe('chrono number reserved in Keystone (DMO-1-a, DK-3)', () => {
       const ref = await readyDeal('Joints (sans code)');
       await t.db.update(customers).set({ code3: null }).where(eq(customers.code, 'VELDSPAR'));
       expect(await A.recordOrderAction(null, fd({ ref, letter: 'A', orderedOn: '2026-11-24', customerRef: 'PO-X' })))
-        .toEqual({ ok: false, error: 'The customer has no three-letter code: give it in the customer register, Keystone keys the project number by it' });
+        .toEqual({ ok: false, error: 'The three-letter code of the customer is missing from the customer register: a customer ordering spare parts has had a project with us, give its code (Keystone keys the project number by it)' });
     } finally {
       await t.db.update(customers).set({ code3: 'VLD' }).where(eq(customers.code, 'VELDSPAR'));
       vi.unstubAllEnvs();

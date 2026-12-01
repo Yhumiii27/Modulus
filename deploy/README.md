@@ -26,7 +26,12 @@ Coolify, sur le serveur PostgreSQL commun de la suite Atrium.
 - **Compléter la démo d'un serveur existant** (`npm run db:demo-topup`) : une base n'est remplie qu'une fois, à sa création ; un
   serveur de démonstration créé avant un lot n'a pas ce que ce lot ajoute au jeu de démonstration (aujourd'hui : l'affaire de
   pièces de rechange AF-2026-0052 de Veldspar Quarries, DMO-1, offre A envoyée, commandée avec le numéro de chrono VLD-112, sa
-  demande d'expédition mise en file pour Vector). Après le déploiement de la nouvelle version, une fois : Coolify › ressource
+  demande d'expédition mise en file pour Vector ; et le code court `code3` des clients de démonstration, sans lequel une commande
+  de pièces est refusée, DMO-1-e : les dix clients fictifs du jeu de démonstration et les cinq clients fictifs repris de Keystone
+  sans code — Airport operator AIR, Facilities FAC, Highways agency HWY, Operations OPS, People ops PPL —, reconnus par leur nom
+  et leur origine « Repris de Keystone »). Un code court n'est donné qu'à un client connu qui n'en a pas, et seulement si aucun
+  autre client ne le porte ; chaque code donné laisse une ligne d'audit et une note dans le journal d'activité du client ; un code
+  déjà renseigné et un client inconnu ne sont jamais touchés. La sortie liste chaque code (`added`, `already there`, `skipped: …`). Après le déploiement de la nouvelle version, une fois : Coolify › ressource
   Modulus › *Terminal* › conteneur de l'application › `npm run db:demo-topup`. La commande ajoute ce qui manque en une
   transaction, avec le même code que le jeu de démonstration, sans rien modifier ni supprimer (une affaire dont la référence est
   déjà prise est laissée telle quelle ; le compteur des affaires n'est jamais baissé), puis affiche ce qu'elle a ajouté. La
