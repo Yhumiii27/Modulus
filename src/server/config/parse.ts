@@ -170,6 +170,15 @@ const blank = (v: string | undefined) => {
 };
 
 /** Password of a postgres:// URL (masked in logs). */
+function urlHasCredentials(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return !!(u.username || u.password);
+  } catch {
+    return false;
+  }
+}
+
 function urlPassword(url: string | undefined): string | null {
   if (!url) return null;
   try {
@@ -250,11 +259,18 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
     if (!v.VECTOR_API_URL && !errors.some((e) => e.variable === 'VECTOR_API_URL')) errors.push({ variable: 'VECTOR_API_URL', message: 'is required with MODULUS_VECTOR=api' });
     if (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET && !errors.some((e) => e.variable === 'VECTOR_API_TOKEN' || e.variable === 'VECTOR_API_SECRET'))
       errors.push({ variable: 'VECTOR_API_TOKEN', message: 'or VECTOR_API_SECRET is required with MODULUS_VECTOR=api' });
-    if (!v.VECTOR_API_URL || (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET)) vectorMode = 'off';
+    // Behind the host's HTTP basic authentication the URL carries https://user:password@host, sent as Authorization: Basic;
+    // the bearer token would need the same header, so Vector is then proved by the signature only.
+    const hostCredentials = !!v.VECTOR_API_URL && urlHasCredentials(v.VECTOR_API_URL);
+    if (hostCredentials && v.VECTOR_API_TOKEN)
+      errors.push({ variable: 'VECTOR_API_TOKEN', message: 'cannot go with credentials in VECTOR_API_URL (the host\'s basic authentication takes the Authorization header): use VECTOR_API_SECRET' });
+    else if (hostCredentials && !v.VECTOR_API_SECRET && !errors.some((e) => e.variable === 'VECTOR_API_SECRET'))
+      errors.push({ variable: 'VECTOR_API_SECRET', message: 'is required when VECTOR_API_URL carries the host\'s credentials' });
+    if (!v.VECTOR_API_URL || (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET) || (hostCredentials && (v.VECTOR_API_TOKEN || !v.VECTOR_API_SECRET))) vectorMode = 'off';
   }
   if (production && vectorMode === 'simulation')
     warnings.push({ variable: 'MODULUS_VECTOR', message: 'is "simulation" in production: the shipment requests are recorded as sent but Vector receives nothing' });
-  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL)].filter((s): s is string => !!s && s.length >= 4);
+  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL), urlPassword(v.VECTOR_API_URL)].filter((s): s is string => !!s && s.length >= 4);
 
   return {
     errors,

@@ -102,6 +102,17 @@ describe('parseConfig', () => {
     expect(ok.config.vector).toEqual({ mode: 'api', url: 'https://vector.example', token, secret: null });
     expect(ok.config.secrets).toContain(token);
     expect(vars(parse({ NODE_ENV: 'production', MODULUS_AUTH: 'demo', MODULUS_VECTOR: 'simulation' }).warnings)).toContain('MODULUS_VECTOR');
+    // Behind the host's basic authentication: the credentials go in the URL, Vector is proved by the signature only.
+    const secret = 's'.repeat(40);
+    const behind = parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://bot:h0st-pass@vector.example', VECTOR_API_SECRET: secret });
+    expect(behind.errors).toEqual([]);
+    expect(behind.config.vector.mode).toBe('api');
+    expect(behind.config.secrets).toContain('h0st-pass');
+    const both = parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://bot:h0st-pass@vector.example', VECTOR_API_TOKEN: token, VECTOR_API_SECRET: secret });
+    expect(vars(both.errors)).toEqual(['VECTOR_API_TOKEN']);
+    expect(both.errors[0].message).toMatch(/VECTOR_API_SECRET/);
+    expect(both.config.vector.mode).toBe('off');
+    expect(vars(parse({ MODULUS_VECTOR: 'api', VECTOR_API_URL: 'https://bot:h0st-pass@vector.example', VECTOR_API_TOKEN: token }).errors)).toEqual(['VECTOR_API_TOKEN']);
   });
 
   it('redactUrl hides the password; every variable is known', () => {
