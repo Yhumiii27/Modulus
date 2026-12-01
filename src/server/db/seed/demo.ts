@@ -13,7 +13,7 @@ import { BUDGET_POSTS, type AnswerType, type BudgetPost, type QuestionTheme } fr
 import { amend, recordOrder, sendOffer, type Actor } from '@/server/commerce/core';
 import { loadModulus } from '@/server/commerce/world';
 import {
-  articlePrices, bomLines, characteristicDefs, costBudgets, counters, dealLineOptions, dealLines, dealMembers, dealParts, deals, feedbackOptions, knowhowNotes,
+  articlePrices, bomLines, characteristicDefs, costBudgets, counters, dealLineOptions, dealLines, dealMembers, deals, feedbackOptions, knowhowNotes,
   machineTypes, machineVersions, machines, offerReviews, offers, optionBomDeltas, optionMachines, optionRules, options, priceListItems, priceLists, projectFeedback,
   questionnaires, questions, quoteAnswers, quoteBomDeltas, quoteEstimates, quoteMessages, quoteRequests, soldConfigurations, users, versionCharacteristics,
 } from '../schema';
@@ -21,6 +21,7 @@ import type { Tx } from '../types';
 import { seedDemoActivities, seedDemoCustomers } from './crm-demo';
 import { DEMO_COLLEAGUES, DEMO_PERSONAS } from './personas';
 import { seedQuestionnaire, type QuestionSeed } from './reference';
+import { SPARE_PARTS_CUSTOMER, SPARE_PARTS_DEAL_REF, SPARE_PARTS_OWNER, SPARE_PARTS_SITE, seedSparePartsDeal } from './spare-parts-demo';
 
 type Id = string;
 const at = (iso: string, hh = 9) => new Date(`${iso}T${String(hh).padStart(2, '0')}:00:00Z`);
@@ -185,7 +186,7 @@ const DC17: Record<string, string> = {
   'Arrêt d’urgence câblé vers le client ?': 'oui',
 };
 
-export async function seedDemo(tx: Tx): Promise<void> {
+export async function seedDemo(tx: Tx, opts: { sparePartsDeal?: boolean } = {}): Promise<void> {
   // People
   const userId: Record<string, Id> = {};
   for (const p of [...DEMO_PERSONAS, ...DEMO_COLLEAGUES]) {
@@ -519,20 +520,12 @@ export async function seedDemo(tx: Tx): Promise<void> {
   const d51 = await deal({ ref: 'AF-2026-0051', cas: 3, customer: 'VOLTA-PROC', site: 'à préciser', origin: 'renewal', owner: 'Hugo Lemaire', wished: '2028', need: 'Renouvellement d’une unité fixe en fin de vie.', prob: 20, created: '2026-11-19', team: [] });
   await line(d51, 1, 'EMP-200 v3', 1, []);
 
-  // Spare parts (DMO-1): Veldspar asked for spare parts after a year (activity of 14 Oct 2026); offer A sent, then ordered with the
-  // project number of the chrono; the order queued the creation of its shipment request in Vector (sent by the job when
-  // MODULUS_VECTOR is simulation or api).
-  const d52 = await deal({ ref: 'AF-2026-0052', cas: 3, customer: 'VELDSPAR', site: 'Carrière de Rietfontein', place: 'RIETFONTEIN', origin: 'customer_request', owner: 'Hugo Lemaire', wished: 'déc. 2026',
-    need: 'Pièces de rechange pour l’unité de stockage et de pompage livrée en 2025.', prob: 80, created: '2026-10-20', team: [] });
-  await tx.update(deals).set({ kind: 'spare_parts' }).where(eq(deals.id, d52));
-  for (const [n, art, des, q, u, sale, weeks] of [
-    [1, 'ART-930101', 'Garniture mécanique de pompe', 2, 'u', 0.6, 3], [2, 'ART-930102', 'Kit de joints de vanne', 6, 'u', 0.12, 1], [3, 'ART-930103', 'Capteur de niveau radar', 1, 'u', 0.95, 4],
-  ] as const) await tx.insert(dealParts).values({ dealId: d52, number: n, article: art, designation: des, quantity: q, unit: u, unitSaleKeur: sale, leadWeeks: weeks, createdAt: at('2026-10-22') });
-  const o52 = await offer(d52, 'A', { created: '2026-11-05', assumptions: 'Livraison rendue carrière (DAP). Pièces d’origine du constructeur.' });
-  await send(o52, '2026-11-09', 'Hugo Lemaire');
-  {
-    const w = await loadModulus(tx, '2026-11-20');
-    await recordOrder(tx, w, w.rows.offerRows.find((x) => x.id === o52.id)!, actor('Hugo Lemaire', 'sales'), { orderedOn: '2026-11-20', customerOrderRef: 'PO-VQ-2026-0311', keystoneProject: null, chronoNumber: 'VLD-112', neededOn: '2026-12-15' });
+  // Spare parts (DMO-1): the deal AF-2026-0052 of Veldspar Quarries, ordered with a chrono number (./spare-parts-demo.ts, shared with
+  // the top-up of an existing demonstration database, ./demo-topup.ts). `sparePartsDeal: false` leaves it out (tests of the top-up).
+  if (opts.sparePartsDeal ?? true) {
+    dealId[SPARE_PARTS_DEAL_REF] = await seedSparePartsDeal(tx, {
+      ownerUserId: userId[SPARE_PARTS_OWNER], customerId: customerId[SPARE_PARTS_CUSTOMER], siteId: crm.site[`${SPARE_PARTS_CUSTOMER}/${SPARE_PARTS_SITE}`] ?? null,
+    });
   }
 
   // The activity log (./crm-demo.ts), after the deals it names.
