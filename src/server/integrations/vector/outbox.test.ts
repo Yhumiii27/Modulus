@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditEntries, outbox } from '@/server/db/schema';
 import { testDatabase, type TestDatabase } from '@/test/db';
-import { runVectorOutbox } from './outbox';
+import { maskCredentials, redactVectorUrl, runVectorOutbox, vectorTarget } from './outbox';
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -83,5 +83,38 @@ describe('outbox to Vector', () => {
     expect(await runVectorOutbox(t.db, { mode: 'api', url: 'https://vector.example', token: null, secret: null })).toBe(0);
     expect(await runVectorOutbox(t.db, api, { fetch: async () => { throw new Error('connect ECONNREFUSED'); } })).toBe(1);
     expect(await message()).toMatchObject({ state: 'pending', attempts: 1, lastError: 'connect ECONNREFUSED' });
+  });
+
+  it('splits the host\'s credentials out of the URL; masks them in texts and in a shown URL', () => {
+    expect(vectorTarget('https://vector.example/')).toEqual({ url: 'https://vector.example', basic: null, hide: [] });
+    const tg = vectorTarget('https://bot:p%40ss-word@vector.example/')!;
+    expect(tg.url).toBe('https://vector.example');
+    expect(tg.basic).toBe(`Basic ${Buffer.from('bot:p@ss-word').toString('base64')}`);
+    expect(maskCredentials('fetch failed for https://bot:p%40ss-word@vector.example (p@ss-word)', tg)).not.toMatch(/p%40ss-word|p@ss-word/);
+    expect(redactVectorUrl('https://bot:secret@vector.example/x')).toBe('https://***:***@vector.example/x');
+    expect(vectorTarget('nope')).toBeNull();
+  });
+
+  it('api behind the host\'s basic authentication: credentials sent as Basic, never in the URL nor kept; Vector proved by the signature', async () => {
+    await reset();
+    const url = 'https://bot:h0st%40pass@vector.example';
+    // A bearer token cannot share the Authorization header with the host's credentials: nothing is sent.
+    expect(await runVectorOutbox(t.db, { mode: 'api', url, token: TOKEN, secret: SECRET })).toBe(0);
+    expect(await runVectorOutbox(t.db, { mode: 'api', url, token: null, secret: null })).toBe(0);
+    const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const now = new Date('2026-12-01T10:00:00Z');
+    expect(await runVectorOutbox(t.db, { mode: 'api', url, token: null, secret: SECRET }, { now, fetch: async (u, init) => {
+      calls.push({ url: u, headers: init.headers, body: init.body });
+      return { status: 503, text: async () => 'upstream https://bot:h0st%40pass@vector.example down (h0st@pass)' };
+    } })).toBe(1);
+    expect(calls[0].url).toBe('https://vector.example/api/v1/shipment-requests');
+    expect(calls[0].headers.Authorization).toBe(`Basic ${Buffer.from('bot:h0st@pass').toString('base64')}`);
+    const ts = calls[0].headers['X-Modulus-Timestamp'];
+    expect(calls[0].headers['X-Modulus-Signature']).toBe(`v1=${createHmac('sha256', SECRET).update(`${ts}.`).update(calls[0].body).digest('hex')}`);
+    const kept = await message();
+    expect(kept.state).toBe('pending');
+    expect(kept.lastError ?? '').not.toMatch(/h0st/);
+    const audits = await t.db.select().from(auditEntries).where(and(eq(auditEntries.area, 'Connectors')));
+    expect(JSON.stringify(audits)).not.toMatch(/h0st/);
   });
 });

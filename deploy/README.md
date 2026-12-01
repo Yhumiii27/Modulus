@@ -23,10 +23,18 @@ Coolify, sur le serveur PostgreSQL commun de la suite Atrium.
     `docs/installation-directe.md` du dépôt Matrix), même `DATABASE_URL` à changer.
 - Bêta : `MODULUS_SEED=demo` (données fictives), `MODULUS_AUTH=demo` (« Voir en tant que ») — **seulement derrière l'authentification
   basique de Coolify**, rien dans Modulus ne la remplace. `MODULUS_CLOCK=2026-11-24` fige la date du jeu de démonstration (facultatif).
+- **Envoi des demandes d'expédition à Vector** (`MODULUS_VECTOR=api`, pièces de rechange, DMO-1) : Vector est lui aussi derrière
+  l'authentification HTTP basique de l'hébergeur. Les identifiants de l'hôte se mettent dans l'adresse :
+  `VECTOR_API_URL=https://<utilisateur>:<mot de passe>@<hôte de Vector>` (caractères spéciaux encodés : `@` → `%40`, `:` → `%3A`).
+  Modulus les retire de l'adresse et les envoie en `Authorization: Basic …` ; l'en-tête `Authorization` étant pris par l'hôte,
+  Modulus se prouve auprès de Vector par la **signature** seulement : poser `VECTOR_API_SECRET` (≥ 32 caractères, le secret donné
+  par Vector) et **ne pas** poser `VECTOR_API_TOKEN` (refusé au démarrage avec une telle adresse). Les identifiants ne sont jamais
+  journalisés ni affichés (masqués dans les erreurs gardées et dans l'état de la configuration vendue).
 - Variante Docker Compose sur le serveur commun (installation directe ou Coolify « Docker Compose ») : `deploy/compose.shared.yaml`.
 
 Variables (noms seulement ; toutes décrites dans `.env.example`) : `DATABASE_URL`, `MODULUS_SINGLE_CONTAINER`, `MODULUS_SEED`,
 `MODULUS_AUTH`, `MODULUS_CLOCK`, puis, pour la connexion réelle par Clavis : `MODULUS_SESSION_SECRET`, `ENTRA_ISSUER`,
 `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `MODULUS_ACCESS_FROM_CLAVIS` ; facultatives : `MODULUS_BACKUP_DIR`,
-`MATRIX_URL`, `MATRIX_TOKEN`, `NEXT_PUBLIC_KEYSTONE_URL`, `NEXT_PUBLIC_CODEX_URL` (au build), `LOG_LEVEL` ; pour
+`MATRIX_URL`, `MATRIX_TOKEN`, `NEXT_PUBLIC_KEYSTONE_URL`, `NEXT_PUBLIC_CODEX_URL` (au build), `LOG_LEVEL`, `MODULUS_VECTOR`, `VECTOR_API_URL`, `VECTOR_API_SECRET`
+(`VECTOR_API_TOKEN` seulement sans identifiants dans l'adresse) ; pour
 `deploy/compose.shared.yaml` seulement : `ATRIUM_PG_HOST`, `ATRIUM_PG_DB`, `ATRIUM_PG_PORT`, `ATRIUM_DOCKER_NETWORK`.
