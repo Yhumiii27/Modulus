@@ -639,7 +639,7 @@ export async function recordOrderAction(_: Prev, fd: FormData): Promise<ActionRe
         if (!o) throw new Refusal('Offer not found');
         if (o.state !== 'sent') throw new Refusal('Only a sent offer can be ordered');
         const c = w.customerBy.get(d.customerId);
-        if (!c?.code3) throw new Refusal('The customer has no three-letter code: give it in the customer register, Keystone keys the project number by it');
+        if (!c?.code3) throw new Refusal('The three-letter code of the customer is missing from the customer register: a customer ordering spare parts has had a project with us, give its code (Keystone keys the project number by it)');
         return chronoReservationOf({ dealRef: d.ref, offerLetter: o.letter, customer: { code3: c.code3, name: c.name }, need: d.need });
       });
       if (ask) {

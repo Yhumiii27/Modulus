@@ -44,7 +44,8 @@ to do, have done once, have only quoted, never did, or should avoid).
 - **Top-up of an existing demo database** (1 Dec 2026, like Arche's): `npm run db:demo-topup` (`scripts/db-demo-topup.ts`,
   `src/server/db/seed/demo-topup.ts`) adds, in one transaction, only what later lots added to the demo data set and is missing —
   today the spare-parts deal AF-2026-0052 built by `seedSparePartsDeal` (`src/server/db/seed/spare-parts-demo.ts`, the same code as
-  `seedDemo`); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
+  `seedDemo`), and the short codes `code3` of the demo customers (`src/server/db/seed/demo-code3.ts`, DMO-1-e decided 1 Dec 2026:
+  a spare-parts order without one is refused; a code already given or an unknown customer is never touched); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
   `production` seed. A later lot that adds demo data puts it in a shared function and adds its part to the top-up.
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
