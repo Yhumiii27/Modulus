@@ -42,6 +42,8 @@ export const customers = modulus.table('customers', {
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   archivedByName: text('archived_by_name'),
   archiveReason: text('archive_reason'),
+  /** keystone.pub_clients.id of the client this customer was taken over from (D-22, npm run clients:import-keystone). */
+  keystoneClientId: uuid('keystone_client_id').unique(),
 }, (t) => [
   check('customers_code_check', matches(t.code, PG_FORMATS.customerCode)),
   check('customers_name_check', notBlank(t.name)),
@@ -56,6 +58,7 @@ export const customers = modulus.table('customers', {
   check('customers_vat_check', sql`${t.vatNumber} is null or ${t.vatNumber} ~ '${sql.raw(PG_FORMATS.vat)}'`),
   check('customers_text_check', sql`(${t.legalName} is null or btrim(${t.legalName}) <> '') and (${t.city} is null or btrim(${t.city}) <> '')
     and (${t.website} is null or ${t.website} ~ '^https?://[^ ]+$')`),
+  check('customers_keystone_check', sql`${t.keystoneClientId} is null or ${t.source} = 'keystone'`),
   check('customers_archive_check', sql`(${t.archivedAt} is null) = (${t.archivedByName} is null) and (${t.archivedAt} is null) = (${t.archiveReason} is null)
     and (${t.archiveReason} is null or btrim(${t.archiveReason}) <> '')`),
 ]);

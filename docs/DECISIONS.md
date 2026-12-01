@@ -80,7 +80,7 @@ Norma).
 | D-19 | Un commercial modifie-t-il tous les clients, ou seulement ceux dont il est le chargé d'affaires ? | tous (le chargé d'affaires est indiqué sur la fiche) ; l'archivage est réservé à la direction commerciale | les siens seulement, la direction commerciale tous |
 | D-20 | `modulus.pub_clients` publie-t-elle les prospects ? | oui, avec leur statut (`prospect` / `client`) et les clients archivés (date d'archivage) | clients seulement |
 | D-21 | Publier un contact à Keystone (livraison, réception) ? | non : aucun contact dans les publications | le contact principal (nom, fonction, e-mail et téléphone professionnels) |
-| D-22 | Reprise des clients de Keystone (spec 07 § 6) | import unique et journalisé de `keystone.pub_clients`, rapproché par `code3` puis par nom, avant que Keystone ne lise Modulus | saisie à la main dans Modulus |
+| D-22 | Reprise des clients de Keystone (spec 07 § 6) | import unique et journalisé de `keystone.pub_clients`, rapproché par `code3` puis par nom, avant que Keystone ne lise Modulus (validé le 1er déc. 2026 ; construit : `npm run clients:import-keystone`, `docs/DELIVERY-1.md` § 6) | saisie à la main dans Modulus |
 | D-23 | Quand Modulus reçoit-il les données réelles (DATA-0 à DATA-10) ? | à la sortie de la bêta, sur décision du propriétaire, par import journalisé des modèles de `docs/donnees/` ; d'ici là, données fictives seulement | dès qu'un fichier est fourni |
 
 ## 4 quater. Pièces de rechange (DMO-1 de Vector, 30 novembre 2026)
