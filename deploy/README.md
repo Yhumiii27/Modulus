@@ -23,6 +23,15 @@ Coolify, sur le serveur PostgreSQL commun de la suite Atrium.
     `docs/installation-directe.md` du dépôt Matrix), même `DATABASE_URL` à changer.
 - Bêta : `MODULUS_SEED=demo` (données fictives), `MODULUS_AUTH=demo` (« Voir en tant que ») — **seulement derrière l'authentification
   basique de Coolify**, rien dans Modulus ne la remplace. `MODULUS_CLOCK=2026-11-24` fige la date du jeu de démonstration (facultatif).
+- **Compléter la démo d'un serveur existant** (`npm run db:demo-topup`) : une base n'est remplie qu'une fois, à sa création ; un
+  serveur de démonstration créé avant un lot n'a pas ce que ce lot ajoute au jeu de démonstration (aujourd'hui : l'affaire de
+  pièces de rechange AF-2026-0052 de Veldspar Quarries, DMO-1, offre A envoyée, commandée avec le numéro de chrono VLD-112, sa
+  demande d'expédition mise en file pour Vector). Après le déploiement de la nouvelle version, une fois : Coolify › ressource
+  Modulus › *Terminal* › conteneur de l'application › `npm run db:demo-topup`. La commande ajoute ce qui manque en une
+  transaction, avec le même code que le jeu de démonstration, sans rien modifier ni supprimer (une affaire dont la référence est
+  déjà prise est laissée telle quelle ; le compteur des affaires n'est jamais baissé), puis affiche ce qu'elle a ajouté. La
+  relancer n'ajoute rien. Refusée sur une base créée avec `MODULUS_SEED=production`. Installation directe : la même commande dans
+  le dossier de l'application, avec `DATABASE_URL` de `/etc/atrium/modulus.env` (aujourd'hui le dossier actuel du serveur).
 - **Envoi des demandes d'expédition à Vector** (`MODULUS_VECTOR=api`, pièces de rechange, DMO-1) : Vector est lui aussi derrière
   l'authentification HTTP basique de l'hébergeur. Les identifiants de l'hôte se mettent dans l'adresse :
   `VECTOR_API_URL=https://<utilisateur>:<mot de passe>@<hôte de Vector>` (caractères spéciaux encodés : `@` → `%40`, `:` → `%3A`).

@@ -39,6 +39,11 @@ to do, have done once, have only quoted, never did, or should avoid).
   creation of Vector's shipment request in the `outbox` (`src/domain/spare-parts.ts`, `src/server/integrations/vector/outbox.ts`,
   job `vector-outbox`, `MODULUS_VECTOR` off | simulation | api, `VECTOR_API_URL`, `VECTOR_API_TOKEN`, `VECTOR_API_SECRET`);
   Vector's endpoint does not exist yet (draft DV-1). Defaults DMO-1-a to DMO-1-d in `docs/DECISIONS.md` § 4 quater.
+- **Top-up of an existing demo database** (1 Dec 2026, like Arche's): `npm run db:demo-topup` (`scripts/db-demo-topup.ts`,
+  `src/server/db/seed/demo-topup.ts`) adds, in one transaction, only what later lots added to the demo data set and is missing —
+  today the spare-parts deal AF-2026-0052 built by `seedSparePartsDeal` (`src/server/db/seed/spare-parts-demo.ts`, the same code as
+  `seedDemo`); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
+  `production` seed. A later lot that adds demo data puts it in a shared function and adds its part to the top-up.
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
   schema `modulus`, role `modulus_app` (still NOLOGIN until its password is set); the database and the host are never
