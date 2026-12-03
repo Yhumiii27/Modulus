@@ -47,6 +47,20 @@ autorise la session à modifier ce dépôt) qu'après son « validé ». Les dem
   - **Sans elle** : Vector ne contrôle l'affaire et l'offre que par leur forme ; une commande de pièces resterait visible de
     Keystone comme une configuration vendue (sans le filtre).
 
+- **M-5** (contrat « tâches et approbations » v1 de Norma 2.4, décision TA-1 à TA-16 du propriétaire du 27 nov. 2026).
+  **Brouillon, non envoyé** (attend le « validé » du propriétaire).
+  - **Demande** : (1) appliquer la publication `modulus.pub_taches` d'après la requête de référence `PUB_TACHES` de
+    `src/server/publications/definitions.ts` (24 colonnes du contrat `norma/contrats/taches-v1.md` § 2, dans l'ordre ; lit la
+    table `modulus.published_tasks`, migration `0006_published_tasks` ; titres neutres, sans prix, coût, marge ni remise) ;
+    (2) lien `matrix_app` → `modulus.pub_taches`, nature `lecture`, pour la réunion `matrix.pub_taches`
+    (`infra/postgres/partage/97-matrix-taches.sql`) ; (3) lien `modulus_app` → `matrix.pub_taches`, nature `lecture`, pour
+    « Mes tâches » et « Mes approbations » de Modulus ; (4) le lien `modulus_app` → `clavis.pub_acces` (lecture, M-1) sert aussi
+    à résoudre les rôles en personnes destinataires (aucun nouveau droit).
+  - **Pourquoi** : « Mes tâches » et « Mes approbations » de chaque outil montrent toutes les tâches de la personne, revues
+    d'offre, grilles de prix et versions à publier de Modulus comprises (TA-16).
+  - **Sans elle** : les tâches de Modulus n'apparaissent que dans Modulus ; la source « modulus » reste « absente » dans
+    `matrix.pub_taches_sources`.
+
 ## Vector
 
 - **DV-1** (DMO-1). **Envoyée le 1er déc. 2026** (« validé » du propriétaire du même jour) : entrée OUVERTE du

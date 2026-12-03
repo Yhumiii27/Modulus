@@ -59,5 +59,9 @@ export async function topUpDemo(tx: Tx): Promise<TopUpResult> {
   const seed = await readSeedRecord(tx);
   if (seed?.mode !== 'demo') throw new NotADemoDatabaseError(seed?.mode ?? null);
   const sparePartsDeal = await topUpSparePartsDeal(tx);
-  return { sparePartsDeal, code3: await completeDemoCode3(tx) };
+  const code3 = await completeDemoCode3(tx);
+  // The tasks published to the suite (modulus.pub_taches): a database seeded before the projection gets its rows here.
+  const { rebuildPublishedTasks } = await import('@/server/tasks/projection');
+  await rebuildPublishedTasks(tx);
+  return { sparePartsDeal, code3 };
 }

@@ -1,12 +1,19 @@
 // The reference queries of Modulus's publications run on the demonstration database, pub_catalogue_machines keeps the K-01
 // contract, and the views read by Arche never publish a budget, a cost or a margin (two prices never mixed).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { PUB_TACHES_COLUMNS, rowProblems } from '@norma/charte/ds/task-rules';
+import { rebuildPublishedTasks } from '@/server/tasks/projection';
 import { testDatabase, type TestDatabase } from '@/test/db';
 import { K01_COLUMNS, PUBLICATIONS, PUB_CLIENTS_COLUMNS, PUB_COMMANDES_PIECES_COLUMNS } from './definitions';
 
 let t: TestDatabase;
 beforeAll(async () => {
   t = await testDatabase();
+  // pub_taches publishes only the recipients known to Clavis: the demonstration personas are given a Clavis person id here.
+  const users = await t.handle.pool.query('select id from modulus.users');
+  for (const u of users.rows) await t.handle.pool.query('update modulus.users set oid = $1 where id = $2', [randomUUID(), u.id]);
+  await t.db.transaction((tx) => rebuildPublishedTasks(tx));
 });
 afterAll(() => t.close());
 
@@ -57,5 +64,27 @@ describe('publications', () => {
       for (const f of r.fields) expect(f.name, name).not.toMatch(/budget|cout|cost|marge|margin/);
       expect(JSON.stringify(r.rows), name).not.toMatch(/udget/);
     }
+  });
+  it('pub_taches keeps the columns of the contract taches-v1 (Norma 2.4), in order, and every row passes its checks', async () => {
+    const r = await t.handle.pool.query(PUBLICATIONS.pub_taches);
+    expect(r.fields.map((f) => f.name)).toEqual([...PUB_TACHES_COLUMNS]);
+    for (const x of r.rows) {
+      const row = { ...x, maj_le: new Date(x.maj_le).toISOString(), echeance: x.echeance == null ? null : String(x.echeance instanceof Date ? x.echeance.toISOString().slice(0, 10) : x.echeance) };
+      expect(rowProblems(row), x.tache_id).toEqual([]);
+      expect(x.outil).toBe('modulus');
+      expect(x.lien).toMatch(/^http:\/\/localhost:3800\//);
+    }
+    // One row per task and recipient.
+    expect(new Set(r.rows.map((x) => `${x.tache_id}|${x.personne_id}`)).size).toBe(r.rows.length);
+  });
+  it('pub_taches: the demo publishes offer reviews, price lists, versions, quotation requests, follow-ups and next steps', async () => {
+    const r = await t.handle.pool.query(PUBLICATIONS.pub_taches);
+    const types = new Set(r.rows.map((x) => x.type));
+    for (const type of ['offer_review', 'version_publish', 'quote_qualification', 'quote_estimate', 'offer_follow_up', 'next_step']) expect(types, type).toContain(type);
+    for (const x of r.rows.filter((y) => y.type === 'offer_review')) expect(x.nature).toBe('approbation');
+  });
+  it('pub_taches: neutral titles — never a price, a cost, a margin or a discount', async () => {
+    const r = await t.handle.pool.query(PUBLICATIONS.pub_taches);
+    for (const x of r.rows) expect(`${x.titre} ${x.objet_ref ?? ''}`, x.tache_id).not.toMatch(/€|k€|%|keur|budget|marge|margin|remise de|prix de/i);
   });
 });

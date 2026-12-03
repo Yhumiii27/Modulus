@@ -182,3 +182,39 @@ réservation par outil et référence : un nouvel essai rend le même numéro). 
   reserved in Keystone » de `src/features/commerce/actions.test.ts`, configuration, top-up.
 - Exploitation : poser `PROJECT_NUMBERS_KEYS` dans Keystone (`modulus=<clé>`), puis `MODULUS_KEYSTONE_NUMBERS=api`,
   `MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` dans Modulus.
+
+## 9. Lot du 3 décembre 2026 : tâches et approbations publiées à la suite (contrat taches-v1, Norma 2.4)
+
+Décision du propriétaire du 27 nov. 2026 (TA-1 à TA-16) : chaque outil publie ses tâches et approbations ouvertes dans
+`<outil>.pub_taches`, que Matrix réunit dans `matrix.pub_taches` (contrat `norma/contrats/taches-v1.md`). Branche `claude/pub-taches`.
+
+- **Tâches publiées** (`src/domain/tasks.ts`), toutes tirées de règles que Modulus applique déjà ; aucune règle métier nouvelle :
+  | Type | Nature | Destinataires | Ouverte tant que | Échéance |
+  | --- | --- | --- | --- | --- |
+  | `offer_review` | approbation | direction commerciale ; direction générale si la remise dépasse son seuil (D-4, D-8) | offre brouillon d'une affaire active, revue exigée, pas encore de décision du niveau | — |
+  | `price_list` | approbation | direction commerciale (`en_attente` tant que la DG n'a pas confirmé la remise) | grille « à valider » | début de validité |
+  | `price_list_discount` | approbation | direction générale | remise maximale au-delà du seuil non confirmée | début de validité |
+  | `version_publish` | tâche | ingénierie (droit `catalogue`) | version de machine en brouillon | — |
+  | `quote_qualification`, `quote_estimate` | tâche | ingénierie puis chiffreurs, et la personne qui suit la demande | demande en qualification / en chiffrage | cible de la classe (D-11) |
+  | `offer_follow_up` | tâche | chargé d'affaires de l'affaire | offre envoyée sans réponse, affaire active | fin de validité de l'offre |
+  | `next_step` | tâche | auteur de l'entrée du journal client | dernière entrée du client (et de l'affaire) portant une prochaine étape | date convenue |
+  Une approbation décidée (go → `approuvee`, no-go → `refusee`), une grille publiée, une version publiée, une demande qualifiée ou
+  répondue, une prochaine étape suivie d'une nouvelle entrée restent publiées 30 jours (`faite`), puis sortent.
+- **Titres neutres** : une référence, une étape, le nom de la société cliente ; jamais un prix, un coût, une marge, une remise ni
+  un texte saisi (la prochaine étape elle-même n'est pas publiée). Lien profond absolu vers la fiche (`MODULUS_PUBLIC_URL`, défaut
+  `http://localhost:3800`, avertissement en production si absente).
+- **Projection** `published_tasks` (migration générée `0006_published_tasks`, chaque colonne contrainte : domaines du contrat,
+  destinataire `person:<oid Clavis>` ou `user:<id>`, résultat réservé à une approbation faite, lien absolu) réécrite par
+  `src/server/tasks/projection.ts` à la fin de **chaque** transaction d'écriture (`tx()` de `src/server/commerce/write.ts`, dans
+  un point de sauvegarde : un échec est journalisé et ne refuse jamais l'écriture), au remplissage de la démonstration
+  (`seedIfEmpty`, `db:demo-topup`) et par la tâche planifiée `tasks-projection` (toutes les 15 min).
+- **Destinataires** : un rôle est résolu en personnes d'après `clavis.pub_acces` (`MODULUS_ACCESS_FROM_CLAVIS=on`, Norma § 6 ;
+  lecture impossible = projection laissée telle quelle), sinon (démonstration) d'après les personas de « Voir en tant que ». Une
+  personne nommée (suivi d'une demande, chargé d'affaires, auteur d'une entrée) est l'utilisateur de Modulus, publié sous son
+  identifiant Clavis (`users.oid`) dès sa première connexion par Clavis.
+- **Requête de référence** `PUB_TACHES` (`src/server/publications/definitions.ts`) : les 24 colonnes du contrat dans l'ordre, les
+  seules lignes à `personne_id` connu, `decision_a_distance` et `sensible` à faux (phase 1). Tests : `definitions.test.ts`
+  (colonnes de `PUB_TACHES_COLUMNS`, `rowProblems` de la charte sur chaque ligne, titres sans prix), `src/server/tasks/projection.test.ts`.
+- **Reste** : M-5 à Matrix (brouillon, `docs/DEMANDES.md`) ; « Mes tâches » / « Mes approbations » de Modulus sur
+  `matrix.pub_taches` (charte `MyTasks`, `MyApprovals`) une fois la réunion appliquée ; décision à distance (phase 2) après
+  l'échange de jeton de Clavis.

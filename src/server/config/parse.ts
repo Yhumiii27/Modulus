@@ -29,6 +29,8 @@ export const DEFAULT_POOL_MAX = 10;
 export const MAIL_TRANSPORTS = ['none', 'file'] as const;
 export type MailTransport = (typeof MAIL_TRANSPORTS)[number];
 export const DEFAULT_MAIL_FROM = 'modulus@groupe.example';
+/** Address of Modulus on the developer's machine (port of Norma's registry): the default of MODULUS_PUBLIC_URL. */
+export const DEFAULT_PUBLIC_URL = 'http://localhost:3800';
 
 /** The connector to Vector (DMO-1): off (default, the messages wait), simulation (recorded as if sent, nothing leaves), api. */
 export const VECTOR_MODES = ['off', 'simulation', 'api'] as const;
@@ -75,6 +77,8 @@ export interface ModulusConfig {
    * <url>/api/v1/shipment-requests with the bearer `token` and / or the HMAC `secret` (X-Modulus-Timestamp, X-Modulus-Signature).
    */
   vector: { mode: VectorMode; url: string | null; token: string | null; secret: string | null };
+  /** Public address of Modulus (MODULUS_PUBLIC_URL, no trailing slash): the deep links of the published tasks. */
+  publicUrl: string;
   /**
    * The chrono number of a spare-parts order (DMO-1-a, DK-3). `mode` off: typed by the account manager; simulation: computed in
    * Modulus; api: reserved in Keystone (POST <url>/api/v1/project-numbers, Modulus's `key` of Keystone's PROJECT_NUMBERS_KEYS),
@@ -167,6 +171,8 @@ const VARS = {
   VECTOR_API_URL: httpUrl.optional(),
   VECTOR_API_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
   VECTOR_API_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  // Modulus's public address: the deep links of the tasks published to the suite (modulus.pub_taches, contract taches-v1).
+  MODULUS_PUBLIC_URL: httpUrl.optional(),
   MODULUS_KEYSTONE_NUMBERS: z.enum(KEYSTONE_NUMBERS_MODES, { message: 'must be "off", "simulation" or "api"' }).optional(),
   MODULUS_KEYSTONE_URL: httpUrl.optional(),
   MODULUS_KEYSTONE_KEY: z.string().min(16, 'must be at least 16 characters').optional(),
@@ -284,6 +290,8 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
       errors.push({ variable: 'VECTOR_API_SECRET', message: 'is required when VECTOR_API_URL carries the host\'s credentials' });
     if (!v.VECTOR_API_URL || (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET) || (hostCredentials && (v.VECTOR_API_TOKEN || !v.VECTOR_API_SECRET))) vectorMode = 'off';
   }
+  if (production && !v.MODULUS_PUBLIC_URL)
+    warnings.push({ variable: 'MODULUS_PUBLIC_URL', message: `is not set: the links of the tasks published to the suite point to ${DEFAULT_PUBLIC_URL}` });
   if (production && vectorMode === 'simulation')
     warnings.push({ variable: 'MODULUS_VECTOR', message: 'is "simulation" in production: the shipment requests are recorded as sent but Vector receives nothing' });
   // The chrono number reserved in Keystone (DK-3): api needs Keystone's address and Modulus's key.
@@ -316,6 +324,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
         from: v.MODULUS_MAIL_FROM ?? DEFAULT_MAIL_FROM,
       },
       vector: { mode: vectorMode, url: v.VECTOR_API_URL ?? null, token: v.VECTOR_API_TOKEN ?? null, secret: v.VECTOR_API_SECRET ?? null },
+      publicUrl: (v.MODULUS_PUBLIC_URL ?? DEFAULT_PUBLIC_URL).replace(/\/+$/, ''),
       keystoneNumbers: { mode: keystoneNumbersMode, url: v.MODULUS_KEYSTONE_URL ?? null, key: v.MODULUS_KEYSTONE_KEY ?? null },
       seed: v.MODULUS_SEED ?? 'demo',
       seedExplicit: v.MODULUS_SEED != null,

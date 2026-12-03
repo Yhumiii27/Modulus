@@ -3,6 +3,7 @@ import 'server-only';
 // the reference data only (applications, standard profiles); the people come from the directory. An already seeded database is left as it is.
 import type { SeedMode } from '@/server/config/parse';
 import { log } from '@/server/log';
+import { rebuildPublishedTasks } from '@/server/tasks/projection';
 import type { DB } from '../types';
 import { seedDemo } from './demo';
 import { seedReference } from './reference';
@@ -16,6 +17,8 @@ export async function seedIfEmpty(db: DB, opts: { mode?: SeedMode } = {}): Promi
     await seedReference(tx);
     if (mode === 'demo') await seedDemo(tx);
     await writeSeedRecord(tx, mode);
+    // The tasks published to the suite (modulus.pub_taches) from the data just seeded.
+    await rebuildPublishedTasks(tx);
     log.info('Database seeded', { component: 'db', seed: mode });
     return true;
   });

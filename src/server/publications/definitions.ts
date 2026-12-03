@@ -184,10 +184,45 @@ export const PUB_COMMANDES_PIECES_COLUMNS = [
   'ville_livraison', 'date_souhaitee', 'commandee_le', 'ligne', 'article', 'designation', 'quantite', 'unite', 'statut', 'demande_vector_ref', 'maj_le',
 ] as const;
 
+/**
+ * modulus.pub_taches — contract norma/contrats/taches-v1.md § 2 (Norma 2.4): Modulus's open tasks and approvals (offer reviews of
+ * the sales direction and the general management, price lists and maximum discounts to validate, machine versions to publish,
+ * quotation requests to qualify and estimate, offers to follow up, next steps of the customer log) and those closed in the last
+ * 30 days, one row per recipient, from the projection `published_tasks` (src/server/tasks/projection.ts). Only the recipients
+ * known to Clavis are published (`personne_id` = their Clavis person id). Titles are neutral: never a price, a cost, a margin, a
+ * discount or typed text. No decision from another tool yet (phase 1): `decision_a_distance` is false.
+ */
+export const PUB_TACHES = `SELECT 'modulus'::text            AS outil,
+       t.task_id                  AS tache_id,
+       t.nature                   AS nature,
+       t.type                     AS type,
+       t.type_label               AS type_libelle,
+       t.type_label_en            AS type_libelle_en,
+       t.object_ref               AS objet_ref,
+       t.title                    AS titre,
+       t.person_id                AS personne_id,
+       NULL::uuid                 AS pour_le_compte_de,
+       t.state                    AS etat,
+       t.result                   AS resultat,
+       t.due_on                   AS echeance,
+       t.priority                 AS priorite,
+       t.actions                  AS actions,
+       false                      AS decision_a_distance,
+       false                      AS sensible,
+       NULL::text                 AS projet,
+       NULL::text                 AS site,
+       NULL::text                 AS filiale,
+       t.link                     AS lien,
+       t.version                  AS version,
+       t.created_at               AS cree_le,
+       t.updated_at               AS maj_le
+FROM modulus.published_tasks t
+WHERE t.person_id IS NOT NULL`;
+
 export const PUBLICATIONS = {
   pub_catalogue_machines: PUB_CATALOGUE_MACHINES, pub_catalogue_options: PUB_CATALOGUE_OPTIONS, pub_cotations: PUB_COTATIONS,
   pub_budgets_configurations: PUB_BUDGETS_CONFIGURATIONS, pub_configurations_vendues: PUB_CONFIGURATIONS_VENDUES, pub_clients: PUB_CLIENTS,
-  pub_commandes_pieces: PUB_COMMANDES_PIECES,
+  pub_commandes_pieces: PUB_COMMANDES_PIECES, pub_taches: PUB_TACHES,
 } as const;
 
 /** Columns of keystone.pub_clients (contract D16 v1 + D21), in order: modulus.pub_clients starts with them. */
