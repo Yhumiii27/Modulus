@@ -1,5 +1,5 @@
 import 'server-only';
-// Modulus's scheduled jobs: the schema backup (when MODULUS_BACKUP_DIR is set), the outbox to Codex (simulated), the outbox to Vector (DMO-1), and the daily schema declaration to Matrix (when
+// Modulus's scheduled jobs: the schema backup (when MODULUS_BACKUP_DIR is set), the outbox to Codex (simulated), the outbox to Vector (DMO-1), the projection of the tasks published to the suite, and the daily schema declaration to Matrix (when
 // MATRIX_URL or MATRIX_DECLARATIONS_DIR is set). Business jobs (reminders, late reviews, snapshots) come with their deliveries.
 import path from 'node:path';
 import { backupSchema } from '@/server/backup';
@@ -41,6 +41,18 @@ export function modulusJobs(h: PostgresHandle): Job[] {
         const { runVectorOutbox } = await import('@/server/integrations/vector/outbox');
         const n = await runVectorOutbox(h.db, cfg.vector);
         return `${n} shipment request${n === 1 ? '' : 's'} handled (${cfg.vector.mode})`;
+      },
+    },
+    {
+      // The tasks and approvals published to the suite (modulus.pub_taches, contract taches-v1 of Norma): rewritten in every write,
+      // and here every 15 minutes for the due dates, the closed rows that leave after 30 days and the people who signed in since.
+      name: 'tasks-projection',
+      everyMin: 15,
+      enabled: !!cfg.database,
+      async run() {
+        const { rebuildPublishedTasks } = await import('@/server/tasks/projection');
+        const n = await h.db.transaction((t) => rebuildPublishedTasks(t));
+        return n == null ? 'role holders not readable in clavis.pub_acces: projection left as it is' : `${n} task row${n === 1 ? '' : 's'} published`;
       },
     },
     {

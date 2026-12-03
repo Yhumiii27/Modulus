@@ -29,6 +29,8 @@ export const DEFAULT_POOL_MAX = 10;
 export const MAIL_TRANSPORTS = ['none', 'file'] as const;
 export type MailTransport = (typeof MAIL_TRANSPORTS)[number];
 export const DEFAULT_MAIL_FROM = 'modulus@groupe.example';
+/** Address of Modulus on the developer's machine (port of Norma's registry): the default of MODULUS_PUBLIC_URL. */
+export const DEFAULT_PUBLIC_URL = 'http://localhost:3800';
 
 /** The connector to Vector (DMO-1): off (default, the messages wait), simulation (recorded as if sent, nothing leaves), api. */
 export const VECTOR_MODES = ['off', 'simulation', 'api'] as const;
@@ -68,6 +70,8 @@ export interface ModulusConfig {
    * <url>/api/v1/shipment-requests with the bearer `token` and / or the HMAC `secret` (X-Modulus-Timestamp, X-Modulus-Signature).
    */
   vector: { mode: VectorMode; url: string | null; token: string | null; secret: string | null };
+  /** Public address of Modulus (MODULUS_PUBLIC_URL, no trailing slash): the deep links of the published tasks. */
+  publicUrl: string;
   /** Secret values present in the environment: the logger masks them wherever they appear. */
   secrets: string[];
 }
@@ -154,6 +158,8 @@ const VARS = {
   VECTOR_API_URL: httpUrl.optional(),
   VECTOR_API_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
   VECTOR_API_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  // Modulus's public address: the deep links of the tasks published to the suite (modulus.pub_taches, contract taches-v1).
+  MODULUS_PUBLIC_URL: httpUrl.optional(),
 } as const;
 
 export type ConfigVariable = keyof typeof VARS;
@@ -268,6 +274,8 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
       errors.push({ variable: 'VECTOR_API_SECRET', message: 'is required when VECTOR_API_URL carries the host\'s credentials' });
     if (!v.VECTOR_API_URL || (!v.VECTOR_API_TOKEN && !v.VECTOR_API_SECRET) || (hostCredentials && (v.VECTOR_API_TOKEN || !v.VECTOR_API_SECRET))) vectorMode = 'off';
   }
+  if (production && !v.MODULUS_PUBLIC_URL)
+    warnings.push({ variable: 'MODULUS_PUBLIC_URL', message: `is not set: the links of the tasks published to the suite point to ${DEFAULT_PUBLIC_URL}` });
   if (production && vectorMode === 'simulation')
     warnings.push({ variable: 'MODULUS_VECTOR', message: 'is "simulation" in production: the shipment requests are recorded as sent but Vector receives nothing' });
   const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL), urlPassword(v.VECTOR_API_URL)].filter((s): s is string => !!s && s.length >= 4);
@@ -291,6 +299,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
         from: v.MODULUS_MAIL_FROM ?? DEFAULT_MAIL_FROM,
       },
       vector: { mode: vectorMode, url: v.VECTOR_API_URL ?? null, token: v.VECTOR_API_TOKEN ?? null, secret: v.VECTOR_API_SECRET ?? null },
+      publicUrl: (v.MODULUS_PUBLIC_URL ?? DEFAULT_PUBLIC_URL).replace(/\/+$/, ''),
       seed: v.MODULUS_SEED ?? 'demo',
       seedExplicit: v.MODULUS_SEED != null,
       clock: v.MODULUS_CLOCK ?? null,

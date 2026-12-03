@@ -36,6 +36,13 @@
       "when": 1796051425905,
       "tag": "0004_spare_parts_and_vector_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796291981027,
+      "tag": "0005_published_tasks",
+      "breakpoints": true
     }
   ]
 }

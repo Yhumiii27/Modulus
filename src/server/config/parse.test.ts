@@ -56,7 +56,13 @@ describe('parseConfig', () => {
     const r = parse({ NODE_ENV: 'production', MODULUS_CLOCK: '2026-10-22' });
     expect(r.errors).toEqual([]);
     expect(r.config.log.format).toBe('json');
-    expect(vars(r.warnings)).toEqual(['NEXT_PUBLIC_KEYSTONE_URL', 'NEXT_PUBLIC_CODEX_URL', 'NEXT_PUBLIC_VIGIE_URL', 'MODULUS_AUTH', 'MODULUS_CLOCK']);
+    expect(vars(r.warnings)).toEqual(['NEXT_PUBLIC_KEYSTONE_URL', 'NEXT_PUBLIC_CODEX_URL', 'NEXT_PUBLIC_VIGIE_URL', 'MODULUS_AUTH', 'MODULUS_CLOCK', 'MODULUS_PUBLIC_URL']);
+  });
+
+  it('MODULUS_PUBLIC_URL: the base of the published tasks\' links, without a trailing slash', () => {
+    expect(parse({}).config.publicUrl).toBe('http://localhost:3800');
+    expect(parse({ MODULUS_PUBLIC_URL: 'https://modulus.example/' }).config.publicUrl).toBe('https://modulus.example');
+    expect(vars(parse({ MODULUS_PUBLIC_URL: 'modulus.example' }).errors)).toContain('MODULUS_PUBLIC_URL');
   });
 
   it('production with the production data set refuses the demo mode', () => {

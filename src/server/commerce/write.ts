@@ -10,6 +10,7 @@ import { writeAudit, type AuditInput } from '@/server/db/helpers';
 import type { Tx } from '@/server/db/types';
 import { businessToday } from '@/server/clock';
 import { getViewer, type Viewer } from '@/server/session';
+import { refreshPublishedTasks } from '@/server/tasks/projection';
 import { Refusal } from './refusal';
 
 export { Refusal, nextRef } from './refusal';
@@ -48,10 +49,15 @@ export async function run(body: () => Promise<void>, paths: string[] = ['/']): P
 export const audit = (t: Tx, v: Viewer, e: Omit<AuditInput, 'actorName' | 'actorUserId' | 'actorRole'>) =>
   writeAudit(t, { ...e, actorName: v.name, actorUserId: v.userId, actorRole: v.role });
 
+/** The write transaction of a Server Function; the published tasks (modulus.pub_taches) are rewritten at its end, inside it. */
 export async function tx<T>(body: (tx: Tx, today: string) => Promise<T>): Promise<T> {
   const db = await getDb();
   const today = await businessToday();
-  return db.transaction((t) => body(t, today));
+  return db.transaction(async (t) => {
+    const out = await body(t, today);
+    await refreshPublishedTasks(t, today);
+    return out;
+  });
 }
 
 // ── Form parsing ─────────────────────────────────────────────────────────────────────────────────────────────────────

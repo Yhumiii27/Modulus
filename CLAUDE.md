@@ -44,6 +44,10 @@ to do, have done once, have only quoted, never did, or should avoid).
   today the spare-parts deal AF-2026-0052 built by `seedSparePartsDeal` (`src/server/db/seed/spare-parts-demo.ts`, the same code as
   `seedDemo`); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
   `production` seed. A later lot that adds demo data puts it in a shared function and adds its part to the top-up.
+- **Tasks published to the suite** (contract taches-v1 of Norma 2.4, 3 Dec 2026; `docs/DELIVERY-1.md` § 8): projection
+  `published_tasks` rewritten at the end of every `tx()` and by the job `tasks-projection` (`src/server/tasks/projection.ts`, types
+  in `src/domain/tasks.ts`, recipients by role from `clavis.pub_acces`), reference query `pub_taches` (draft M-5); titles never carry
+  a price, cost, margin or discount; a new task type comes from a rule Modulus already applies.
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
   schema `modulus`, role `modulus_app` (still NOLOGIN until its password is set); the database and the host are never
