@@ -51,7 +51,7 @@ autorise la session à modifier ce dépôt) qu'après son « validé ». Les dem
   **Brouillon, non envoyé** (attend le « validé » du propriétaire).
   - **Demande** : (1) appliquer la publication `modulus.pub_taches` d'après la requête de référence `PUB_TACHES` de
     `src/server/publications/definitions.ts` (24 colonnes du contrat `norma/contrats/taches-v1.md` § 2, dans l'ordre ; lit la
-    table `modulus.published_tasks`, migration `0005_published_tasks` ; titres neutres, sans prix, coût, marge ni remise) ;
+    table `modulus.published_tasks`, migration `0006_published_tasks` ; titres neutres, sans prix, coût, marge ni remise) ;
     (2) lien `matrix_app` → `modulus.pub_taches`, nature `lecture`, pour la réunion `matrix.pub_taches`
     (`infra/postgres/partage/97-matrix-taches.sql`) ; (3) lien `modulus_app` → `matrix.pub_taches`, nature `lecture`, pour
     « Mes tâches » et « Mes approbations » de Modulus ; (4) le lien `modulus_app` → `clavis.pub_acces` (lecture, M-1) sert aussi

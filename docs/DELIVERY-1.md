@@ -105,8 +105,32 @@ fictives. Crée donc des données pour une entreprise fictive. » (`docs/DECISIO
   Keystone.
 - Questions nouvelles D-18 à D-23 (réponses par défaut appliquées).
 
-Reste : la reprise unique de `keystone.pub_clients` (quand M-3 donne le lien de lecture), la lecture de `matrix.pub_filiales`
-pour contrôler le code de filiale, et les rappels de prochaines étapes (aujourd'hui une colonne et un indicateur).
+- **Reprise unique des clients de Keystone** (D-22, construite le 1er décembre 2026 ; spec 07 § 6, étape 2) :
+  `npm run clients:import-keystone` (`scripts/clients-import-keystone.ts`) lit `keystone.pub_clients` avec la connexion de
+  Modulus (`src/server/integrations/keystone/clients.ts`, lecture `to_jsonb` : une colonne ajoutée en fin ne casse rien) ;
+  règles pures `src/domain/keystone-clients.ts`. Chaque client de Keystone est rapproché d'un client de Modulus par
+  l'identifiant Keystone déjà repris, puis par `code3`, puis par le nom normalisé (accents, casse et espaces ignorés) ; un
+  client rapproché n'est **jamais modifié ni dupliqué** (archivés compris) ; un client inconnu est créé comme **client** (jamais
+  prospect), `source = keystone`, avec le nom, le `code3` et le code de filiale de Keystone (une filiale prend son code de
+  Matrix comme code Modulus, nature `subsidiary` ; sinon `external`, code tiré du nom), le pays donné par `--country` (défaut
+  `FR` : `keystone.pub_clients` n'en publie pas, à vérifier sur chaque fiche) et l'identifiant Keystone dans la colonne
+  nouvelle `customers.keystone_client_id` (unique, seulement pour `source = keystone` ; migration générée `0005`). Sans option,
+  la commande affiche le plan (à créer, déjà connus, ignorés avec la raison : ligne invalide, doublon dans Keystone, `code3`
+  pris, aucun code possible) et n'écrit rien ; `--apply` crée en une transaction, derrière le verrou d'écriture : une ligne
+  d'audit et une entrée du journal d'activité par client créé (« Client repris de Keystone (D-22) »), une ligne d'audit pour
+  la reprise. La relancer ne crée rien. Permise quel que soit le jeu de données (opération d'exploitation).
+  **La boucle avec K-4** : depuis K-4, Keystone recopie les clients de Modulus (`MODULUS_SOURCE=server`) ; ses clients venus de
+  Modulus portent le nom et le `code3` de leur client Modulus, ils sont donc rapprochés et jamais repris. **Le retour** : la
+  tâche `modulus-clients` de Keystone rapproche un client publié par `modulus.pub_clients` par `code3`, puis par nom (casse
+  ignorée, `planClientMirror`) ; un client créé par la reprise porte exactement le nom et le `code3` de Keystone, il est donc
+  rapproché et sa marque « absent de Modulus » levée. Un client connu de Modulus seulement par un nom normalisé différent (accents),
+  ou dont le `code3` diffère, ne serait pas rapproché par Keystone (qui l'ajouterait en double) : le plan le signale
+  (« WARNING Keystone will not link it ») pour aligner la fiche Modulus avant de passer `MODULUS_SOURCE=server`. Essais :
+  `src/domain/keystone-clients.test.ts`, `src/server/integrations/keystone/clients.test.ts` (vue de remplacement créée par l'essai,
+  jamais par une migration). Mode d'emploi : `deploy/README.md`.
+
+Reste : la lecture de `matrix.pub_filiales` pour contrôler le code de filiale, et les rappels de prochaines étapes (aujourd'hui
+une colonne et un indicateur).
 
 ## 7. Lot du 30 novembre 2026 : pièces de rechange et Vector (DMO-1)
 
@@ -133,10 +157,33 @@ Demande DMO-1 de Vector (`REQUESTS.md`), traitée avec le « validé » du propr
 - Tests : `src/domain/spare-parts.test.ts`, `src/server/integrations/vector/outbox.test.ts`, bloc « spare parts (DMO-1) » de
   `src/features/commerce/actions.test.ts`, publication et configuration.
 
-Reste : M-4 (Matrix) et DV-1 (Vector) à envoyer après « validé » ; la réservation du numéro du chrono par Keystone (DK-3) quand
-elle existera (DMO-1-a).
+Reste : M-4 (Matrix) et DV-1 (Vector) à envoyer après « validé ».
 
-## 8. Lot du 3 décembre 2026 : tâches et approbations publiées à la suite (contrat taches-v1, Norma 2.4)
+## 8. Lot du 1er décembre 2026 : numéro du chrono réservé dans Keystone (DMO-1-a, DK-3)
+
+Keystone réserve un numéro du chrono sans projet (`POST /api/v1/project-numbers`, clé par outil `PROJECT_NUMBERS_KEYS`, une
+réservation par outil et référence : un nouvel essai rend le même numéro). Branche `claude/dk3-reservation`.
+
+- **Connecteur** `src/server/integrations/keystone/project-numbers.ts` (`reserveChronoNumber`), règles pures
+  `src/domain/chrono-numbers.ts` (demande, lecture de la réponse, numéro simulé). Mode `MODULUS_KEYSTONE_NUMBERS` : `off` (défaut,
+  saisie comme avant), `simulation` (numéro calculé dans Modulus, au-delà du plus grand qu'il tient, 900 au moins ; rien ne sort),
+  `api` (`MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` = la clé `modulus=` de Keystone ; `Authorization: Bearer`, ou `X-Api-Key`
+  derrière l'authentification basique de l'hébergeur ; variables validées au démarrage, clé masquée).
+- **Commande** (`recordOrderAction`) : pour une affaire de pièces, l'appel a lieu **avant** la transaction d'écriture (lecture de
+  l'affaire et contrôles d'abord : offre envoyée, affaire ouverte, date, code court du client) ; référence envoyée
+  `AF-AAAA-NNNN/<lettre>`, code client = `code3` du registre ; Keystone injoignable ou refusant : message clair, rien n'est écrit ;
+  le numéro réservé est celui de la configuration vendue et de la demande à Vector, journalisé (« réservé dans Keystone » ou
+  « donné par la simulation »). Le panneau « Enregistrer la commande » n'a plus le champ du numéro hors `off`.
+- Client sans code court : refus (DMO-1-e). Jeu de démonstration : Veldspar Quarries prend le code court `VLD` (ajouté aussi par
+  `npm run db:demo-topup`).
+- Vector n'appelle pas la réservation : une demande de pièce de rechange vient toujours d'une commande de Modulus, qui porte déjà
+  le numéro ; un appel de Vector en réserverait un second.
+- Tests : `src/domain/chrono-numbers.test.ts`, `src/server/integrations/keystone/project-numbers.test.ts`, bloc « chrono number
+  reserved in Keystone » de `src/features/commerce/actions.test.ts`, configuration, top-up.
+- Exploitation : poser `PROJECT_NUMBERS_KEYS` dans Keystone (`modulus=<clé>`), puis `MODULUS_KEYSTONE_NUMBERS=api`,
+  `MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY` dans Modulus.
+
+## 9. Lot du 3 décembre 2026 : tâches et approbations publiées à la suite (contrat taches-v1, Norma 2.4)
 
 Décision du propriétaire du 27 nov. 2026 (TA-1 à TA-16) : chaque outil publie ses tâches et approbations ouvertes dans
 `<outil>.pub_taches`, que Matrix réunit dans `matrix.pub_taches` (contrat `norma/contrats/taches-v1.md`). Branche `claude/pub-taches`.
@@ -156,7 +203,7 @@ Décision du propriétaire du 27 nov. 2026 (TA-1 à TA-16) : chaque outil publie
 - **Titres neutres** : une référence, une étape, le nom de la société cliente ; jamais un prix, un coût, une marge, une remise ni
   un texte saisi (la prochaine étape elle-même n'est pas publiée). Lien profond absolu vers la fiche (`MODULUS_PUBLIC_URL`, défaut
   `http://localhost:3800`, avertissement en production si absente).
-- **Projection** `published_tasks` (migration générée `0005_published_tasks`, chaque colonne contrainte : domaines du contrat,
+- **Projection** `published_tasks` (migration générée `0006_published_tasks`, chaque colonne contrainte : domaines du contrat,
   destinataire `person:<oid Clavis>` ou `user:<id>`, résultat réservé à une approbation faite, lien absolu) réécrite par
   `src/server/tasks/projection.ts` à la fin de **chaque** transaction d'écriture (`tx()` de `src/server/commerce/write.ts`, dans
   un point de sauvegarde : un échec est journalisé et ne refuse jamais l'écriture), au remplissage de la démonstration

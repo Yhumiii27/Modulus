@@ -421,7 +421,8 @@ export function SendOfferForm({ dealRef, letter, currency }: { dealRef: string; 
   );
 }
 
-export function OrderForm({ dealRef, letters, today, spareParts }: { dealRef: string; letters: string[]; today: string; spareParts?: boolean }) {
+export function OrderForm({ dealRef, letters, today, spareParts, chronoReserved }: { dealRef: string; letters: string[]; today: string; spareParts?: boolean; chronoReserved?: 'api' | 'simulation' }) {
+  const { t } = useI18n();
   return (
     <Folded summary="Record the order" variant="primary">
       <ActionForm action={A.recordOrderAction} submit="Record the order" done="Order recorded">
@@ -433,7 +434,9 @@ export function OrderForm({ dealRef, letters, today, spareParts }: { dealRef: st
         </Row>
         {spareParts ? (
           <Row>
-            <L label="Project number (chrono)" hint="ABC-123: entered until Keystone reserves it (DK-3); never a Keystone project"><Input name="chrono" placeholder="ABC-123" required /></L>
+            {chronoReserved
+              ? <p className={s.hint}>{chronoReserved === 'api' ? t('Project number (chrono): reserved in Keystone when the order is recorded; never a Keystone project') : t('Project number (chrono): given by the simulation when the order is recorded (not reserved in Keystone)')}</p>
+              : <L label="Project number (chrono)" hint="ABC-123: entered until Keystone reserves it (DK-3); never a Keystone project"><Input name="chrono" placeholder="ABC-123" required /></L>}
             <L label="Parts needed on"><Input name="neededOn" type="date" /></L>
           </Row>
         ) : <L label="Keystone project" hint="Optional: Keystone creates it from the sold configuration"><Input name="project" /></L>}

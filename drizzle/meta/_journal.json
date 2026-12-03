@@ -40,8 +40,15 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1796291981027,
-      "tag": "0005_published_tasks",
+      "when": 1796129335727,
+      "tag": "0005_customers_keystone_client",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796295574323,
+      "tag": "0006_published_tasks",
       "breakpoints": true
     }
   ]

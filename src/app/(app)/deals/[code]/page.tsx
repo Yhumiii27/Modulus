@@ -25,6 +25,7 @@ import { addDaysIso } from '@/lib/dates';
 import { fmtDate, fmtInstant, fmtKeur } from '@/lib/format';
 import { draftContent, offerReview } from '@/server/commerce/core';
 import { businessToday } from '@/server/clock';
+import { getConfig } from '@/server/config';
 import { getDb } from '@/server/db/client';
 import { auditEntries, users } from '@/server/db/schema';
 import { dealAccess, loadWorld } from '@/server/dal/world';
@@ -43,6 +44,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const tab = ['offers', 'review', 'journal'].includes(String(sp.tab)) ? String(sp.tab) : 'lines';
   const customer = w.customerBy.get(d.customerId)!;
   const spare = d.kind === 'spare_parts';
+  const chronoMode = getConfig().keystoneNumbers.mode;
   const lines = spare ? [] : w.frozenLines(d.id);
   const parts = spare ? w.frozenParts(d.id) : [];
   const offersOf = w.offersOf.get(d.id) ?? [];
@@ -58,7 +60,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const people = (await (await getDb()).select().from(users)).filter((u) => u.active && !members.some((m) => m.userId === u.id)).map((u) => ({ value: u.id, label: u.name }));
 
   const primary = !mayDeal || !active ? undefined
-    : d.state === 'offer_sent' && sent.length && !draft ? <OrderForm dealRef={d.ref} letters={sent.map((o) => o.letter)} today={today} spareParts={spare} />
+    : d.state === 'offer_sent' && sent.length && !draft ? <OrderForm dealRef={d.ref} letters={sent.map((o) => o.letter)} today={today} spareParts={spare} chronoReserved={chronoMode === 'off' ? undefined : chronoMode} />
     : draft && cleared && draftCfg && !draftCfg.gaps.length ? <SendOfferForm dealRef={d.ref} letter={draft.letter} currency={draft.currency} />
     : !draft && (lines.length || parts.length) ? <OfferForm dealRef={d.ref} d={{ discount: 0, validity: w.settings.offerValidityDays, currency: 'EUR', assumptions: offersOf.at(-1)?.assumptions ?? null, reservations: null }} primary />
     : undefined;

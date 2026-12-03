@@ -3,12 +3,16 @@
 // This adds, in the caller's transaction, only what is missing, without changing or removing anything that exists; a second
 // run adds nothing. Refused on a database not seeded with the demonstration data set. Parts covered today:
 //   - the spare-parts deal of DMO-1 (AF-2026-0052, ./spare-parts-demo.ts — the same code as the seed): skipped when its
-//     reference is taken, or when the customer register predates the CRM (customer VELDSPAR or Hugo Lemaire missing).
+//     reference is taken, or when the customer register predates the CRM (customer VELDSPAR or Hugo Lemaire missing);
+//   - the short codes (`code3`) of the demonstration customers (./demo-code3.ts; DK-3 reserves the chrono number of a spare-parts
+//     order in Keystone by this code, DMO-1-e refuses an order without it): given to a known customer that has none, when no other
+//     customer holds it, with an audit row and an entry of its activity log; a code already given is never changed.
 import { and, eq, sql } from 'drizzle-orm';
 import { counters, customerSites, customers, deals, users } from '../schema';
 import type { Tx } from '../types';
 import { readSeedRecord } from './mode';
 import { DEMO_COLLEAGUES, DEMO_PERSONAS } from './personas';
+import { completeDemoCode3, type Code3Result } from './demo-code3';
 import { SPARE_PARTS_CUSTOMER, SPARE_PARTS_DEAL_REF, SPARE_PARTS_OWNER, SPARE_PARTS_SITE, seedSparePartsDeal } from './spare-parts-demo';
 
 export class NotADemoDatabaseError extends Error {
@@ -25,6 +29,8 @@ export type PartOutcome = 'added' | 'already there' | `skipped: ${string}`;
 export interface TopUpResult {
   /** The spare-parts deal AF-2026-0052 (DMO-1). */
   sparePartsDeal: PartOutcome;
+  /** The short codes of the demonstration customers (DK-3, DMO-1-e), one result per known customer. */
+  code3: Code3Result[];
 }
 
 /** Raises a counter to at least `value` (never lowers it). */
@@ -53,8 +59,9 @@ export async function topUpDemo(tx: Tx): Promise<TopUpResult> {
   const seed = await readSeedRecord(tx);
   if (seed?.mode !== 'demo') throw new NotADemoDatabaseError(seed?.mode ?? null);
   const sparePartsDeal = await topUpSparePartsDeal(tx);
+  const code3 = await completeDemoCode3(tx);
   // The tasks published to the suite (modulus.pub_taches): a database seeded before the projection gets its rows here.
   const { rebuildPublishedTasks } = await import('@/server/tasks/projection');
   await rebuildPublishedTasks(tx);
-  return { sparePartsDeal };
+  return { sparePartsDeal, code3 };
 }

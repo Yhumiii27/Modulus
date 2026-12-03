@@ -1,5 +1,5 @@
 {
-  "id": "9e7304b8-700d-4d70-81c3-ad08f1ba96e1",
+  "id": "859ef5a8-a4f1-4165-9893-6ee1d68f61ff",
   "prevId": "400be31f-1412-40e3-8969-166c0ba581da",
   "version": "7",
   "dialect": "postgresql",
@@ -2553,6 +2553,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "keystone_client_id": {
+          "name": "keystone_client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2586,6 +2592,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "code3"
+          ]
+        },
+        "customers_keystone_client_id_unique": {
+          "name": "customers_keystone_client_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "keystone_client_id"
           ]
         }
       },
@@ -2638,6 +2651,10 @@
         "customers_text_check": {
           "name": "customers_text_check",
           "value": "(\"modulus\".\"customers\".\"legal_name\" is null or btrim(\"modulus\".\"customers\".\"legal_name\") <> '') and (\"modulus\".\"customers\".\"city\" is null or btrim(\"modulus\".\"customers\".\"city\") <> '')\n    and (\"modulus\".\"customers\".\"website\" is null or \"modulus\".\"customers\".\"website\" ~ '^https?://[^ ]+$')"
+        },
+        "customers_keystone_check": {
+          "name": "customers_keystone_check",
+          "value": "\"modulus\".\"customers\".\"keystone_client_id\" is null or \"modulus\".\"customers\".\"source\" = 'keystone'"
         },
         "customers_archive_check": {
           "name": "customers_archive_check",
@@ -5315,209 +5332,6 @@
         "sold_configurations_project_check": {
           "name": "sold_configurations_project_check",
           "value": "\"modulus\".\"sold_configurations\".\"keystone_project\" is null or \"modulus\".\"sold_configurations\".\"keystone_project\" ~ '^[A-Z0-9][A-Z0-9-]{1,31}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "modulus.published_tasks": {
-      "name": "published_tasks",
-      "schema": "modulus",
-      "columns": {
-        "task_id": {
-          "name": "task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient": {
-          "name": "recipient",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nature": {
-          "name": "nature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type_label": {
-          "name": "type_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type_label_en": {
-          "name": "type_label_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "object_ref": {
-          "name": "object_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result": {
-          "name": "result",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "priority": {
-          "name": "priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'normale'"
-        },
-        "actions": {
-          "name": "actions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "link": {
-          "name": "link",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "published_tasks_person_idx": {
-          "name": "published_tasks_person_idx",
-          "columns": [
-            {
-              "expression": "person_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "published_tasks_task_id_recipient_pk": {
-          "name": "published_tasks_task_id_recipient_pk",
-          "columns": [
-            "task_id",
-            "recipient"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "published_tasks_task_check": {
-          "name": "published_tasks_task_check",
-          "value": "\"modulus\".\"published_tasks\".\"task_id\" ~ '^[a-z_]+:[A-Za-z0-9:._-]+$'"
-        },
-        "published_tasks_recipient_check": {
-          "name": "published_tasks_recipient_check",
-          "value": "\"modulus\".\"published_tasks\".\"recipient\" ~ '^(person|user):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"
-        },
-        "published_tasks_person_check": {
-          "name": "published_tasks_person_check",
-          "value": "\"modulus\".\"published_tasks\".\"person_id\" is null or \"modulus\".\"published_tasks\".\"recipient\" = 'person:' || \"modulus\".\"published_tasks\".\"person_id\"::text"
-        },
-        "published_tasks_nature_check": {
-          "name": "published_tasks_nature_check",
-          "value": "\"modulus\".\"published_tasks\".\"nature\" in ('tache', 'approbation')"
-        },
-        "published_tasks_type_check": {
-          "name": "published_tasks_type_check",
-          "value": "\"modulus\".\"published_tasks\".\"type\" in ('offer_review', 'price_list', 'price_list_discount', 'version_publish', 'quote_qualification', 'quote_estimate', 'offer_follow_up', 'next_step')"
-        },
-        "published_tasks_labels_check": {
-          "name": "published_tasks_labels_check",
-          "value": "btrim(\"modulus\".\"published_tasks\".\"type_label\") <> '' and btrim(\"modulus\".\"published_tasks\".\"type_label_en\") <> '' and btrim(\"modulus\".\"published_tasks\".\"title\") <> '' and length(\"modulus\".\"published_tasks\".\"title\") <= 200"
-        },
-        "published_tasks_object_check": {
-          "name": "published_tasks_object_check",
-          "value": "\"modulus\".\"published_tasks\".\"object_ref\" is null or btrim(\"modulus\".\"published_tasks\".\"object_ref\") <> ''"
-        },
-        "published_tasks_state_check": {
-          "name": "published_tasks_state_check",
-          "value": "\"modulus\".\"published_tasks\".\"state\" in ('a_faire', 'en_cours', 'en_attente', 'faite', 'annulee')"
-        },
-        "published_tasks_result_check": {
-          "name": "published_tasks_result_check",
-          "value": "\"modulus\".\"published_tasks\".\"result\" is null or (\"modulus\".\"published_tasks\".\"result\" in ('approuvee', 'refusee') and \"modulus\".\"published_tasks\".\"nature\" = 'approbation' and \"modulus\".\"published_tasks\".\"state\" = 'faite')"
-        },
-        "published_tasks_priority_check": {
-          "name": "published_tasks_priority_check",
-          "value": "\"modulus\".\"published_tasks\".\"priority\" in ('normale', 'haute')"
-        },
-        "published_tasks_actions_check": {
-          "name": "published_tasks_actions_check",
-          "value": "cardinality(\"modulus\".\"published_tasks\".\"actions\") > 0 and \"modulus\".\"published_tasks\".\"actions\" <@ array['ouvrir', 'commenter', 'approuver', 'refuser', 'demarrer', 'suspendre', 'reprendre', 'terminer']::text[]"
-        },
-        "published_tasks_link_check": {
-          "name": "published_tasks_link_check",
-          "value": "\"modulus\".\"published_tasks\".\"link\" ~ '^https?://[^[:space:]]+$'"
-        },
-        "published_tasks_version_check": {
-          "name": "published_tasks_version_check",
-          "value": "btrim(\"modulus\".\"published_tasks\".\"version\") <> ''"
-        },
-        "published_tasks_dates_check": {
-          "name": "published_tasks_dates_check",
-          "value": "\"modulus\".\"published_tasks\".\"updated_at\" >= \"modulus\".\"published_tasks\".\"created_at\""
         }
       },
       "isRLSEnabled": false

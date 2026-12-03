@@ -34,15 +34,18 @@ to do, have done once, have only quoted, never did, or should avoid).
   (`src/server/db/seed/crm-demo.ts`, `docs/DONNEES.md` § « Jeu de démonstration »).
 - **Spare parts and Vector (DMO-1 of Vector, done on Modulus's side 30 Nov 2026; `docs/DELIVERY-1.md` § 7)**: a deal sells
   machines or spare parts (`deals.kind`; part lines `deal_parts`, frozen into the offer as `FrozenConfiguration.parts`; the
-  order carries the chrono project number, entered until Keystone's DK-3, and never a Keystone project; no amendment); reference
+  order carries the chrono project number — reserved in Keystone before the order's transaction when `MODULUS_KEYSTONE_NUMBERS`
+  is simulation | api (`src/server/integrations/keystone/project-numbers.ts`, `MODULUS_KEYSTONE_URL`, `MODULUS_KEYSTONE_KEY`;
+  Keystone's DK-3, `docs/DELIVERY-1.md` § 8), typed when `off` (default) — and never a Keystone project; no amendment); reference
   query `modulus.pub_commandes_pieces` (one row per ordered part, **no price**; draft M-4 to Matrix); the order queues the
   creation of Vector's shipment request in the `outbox` (`src/domain/spare-parts.ts`, `src/server/integrations/vector/outbox.ts`,
   job `vector-outbox`, `MODULUS_VECTOR` off | simulation | api, `VECTOR_API_URL`, `VECTOR_API_TOKEN`, `VECTOR_API_SECRET`);
-  Vector's endpoint does not exist yet (draft DV-1). Defaults DMO-1-a to DMO-1-d in `docs/DECISIONS.md` § 4 quater.
+  Vector's endpoint does not exist yet (draft DV-1). Defaults DMO-1-a to DMO-1-e in `docs/DECISIONS.md` § 4 quater.
 - **Top-up of an existing demo database** (1 Dec 2026, like Arche's): `npm run db:demo-topup` (`scripts/db-demo-topup.ts`,
   `src/server/db/seed/demo-topup.ts`) adds, in one transaction, only what later lots added to the demo data set and is missing —
   today the spare-parts deal AF-2026-0052 built by `seedSparePartsDeal` (`src/server/db/seed/spare-parts-demo.ts`, the same code as
-  `seedDemo`); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
+  `seedDemo`), and the short codes `code3` of the demo customers (`src/server/db/seed/demo-code3.ts`, DMO-1-e decided 1 Dec 2026:
+  a spare-parts order without one is refused; a code already given or an unknown customer is never touched); a part whose reference is taken is left as it is, counters are never lowered, a second run adds nothing, refused on a
   `production` seed. A later lot that adds demo data puts it in a shared function and adds its part to the top-up.
 - **Tasks published to the suite** (contract taches-v1 of Norma 2.4, 3 Dec 2026; `docs/DELIVERY-1.md` § 8): projection
   `published_tasks` rewritten at the end of every `tx()` and by the job `tasks-projection` (`src/server/tasks/projection.ts`, types
