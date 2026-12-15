@@ -4,7 +4,7 @@
 // person's open tasks and approvals in the whole suite), then the sections by theme — collapsible (cookie modulus-nav), with counts. At the bottom the "View as" switcher
 // (demo mode) or the account menu (Entra mode: roles held, sign out). Neither the language nor the display is here: the
 // pair is the last element of every page header and of the top bar.
-import { CaretUpDown, Eye, SignOut } from '@phosphor-icons/react/dist/ssr';
+import { CaretUpDown, Eye, Flask, SignOut } from '@phosphor-icons/react/dist/ssr';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { cx } from '@norma/charte/ds/cx';
@@ -103,7 +103,12 @@ export function Sidebar({ role, roles, personas, account, counts, baseCounts, fo
       footer={
         <>
           {/* Discreet beta mark (delivery 1): the charter's Tag, tokens only. */}
-          <div className={styles.beta}><Tag tone="outline" size="micro" title={t('Beta version: the data of the demonstration are fictitious')}>{t('Beta')}</Tag></div>
+          {/* In the rail (Norma 3.3) only its icon shows; its word stays read by assistive technologies and in the tooltip. */}
+          <div className={styles.beta}>
+            <Tag tone="outline" size="micro" icon={Flask} title={t('Beta version: the data of the demonstration are fictitious')}>
+              <span className={styles.betaLabel}>{t('Beta')}</span>
+            </Tag>
+          </div>
           {account ? <AccountMenu account={account} /> : <ViewAs role={role} personas={personas} />}
         </>
       }
