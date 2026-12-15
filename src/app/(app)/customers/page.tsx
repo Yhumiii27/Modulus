@@ -48,7 +48,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         toolbar={
           <div className={s.toolbar}>
             <Segmented value={filter} options={[
-              { value: 'all', label: t('All'), count: of('all').length, href: '/customers' },
+              { value: 'all', label: t('All#masc'), count: of('all').length, href: '/customers' },
               { value: 'client', label: t('Clients'), count: of('client').length, href: '/customers?filter=client' },
               { value: 'prospect', label: t('Prospects'), count: of('prospect').length, href: '/customers?filter=prospect' },
               { value: 'archived', label: t('Archived'), count: of('archived').length, href: '/customers?filter=archived' },

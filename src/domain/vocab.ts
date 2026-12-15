@@ -120,7 +120,7 @@ export const DEAL_ORIGIN_LABEL: Record<DealOrigin, string> = {
 export const DEAL_STATES = ['open', 'quoting', 'offer_sent', 'won', 'lost', 'abandoned'] as const;
 export type DealState = (typeof DEAL_STATES)[number];
 export const DEAL_STATE_LABEL: Record<DealState, string> = {
-  open: 'Open', quoting: 'Quoting', offer_sent: 'Offer sent', won: 'Won', lost: 'Lost', abandoned: 'Abandoned',
+  open: 'Open#fem', quoting: 'Quoting', offer_sent: 'Offer sent', won: 'Won', lost: 'Lost', abandoned: 'Abandoned',
 };
 export const ACTIVE_DEAL_STATES: readonly DealState[] = ['open', 'quoting', 'offer_sent'];
 export const isActiveDeal = (s: string) => (ACTIVE_DEAL_STATES as readonly string[]).includes(s);

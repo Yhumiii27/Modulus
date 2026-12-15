@@ -39,7 +39,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
             <Input name="q" size="sm" defaultValue={f.q ?? ''} placeholder={t('Object, actor, change, reason')} />
           </Field>
           <Field label={t('Area')}>
-            <Select name="area" size="sm" defaultValue={f.area ?? ''} options={[{ value: '', label: t('All') }, ...JOURNAL_AREAS.map((a) => ({ value: a, label: t(a) }))]} />
+            <Select name="area" size="sm" defaultValue={f.area ?? ''} options={[{ value: '', label: t('All#masc') }, ...JOURNAL_AREAS.map((a) => ({ value: a, label: t(a) }))]} />
           </Field>
           <Field label={t('From')}>
             <Input name="from" type="date" size="sm" defaultValue={f.from ?? ''} />

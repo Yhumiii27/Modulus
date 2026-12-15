@@ -51,6 +51,11 @@ to do, have done once, have only quoted, never did, or should avoid).
   `published_tasks` rewritten at the end of every `tx()` and by the job `tasks-projection` (`src/server/tasks/projection.ts`, types
   in `src/domain/tasks.ts`, recipients by role from `clavis.pub_acces`), reference query `pub_taches` (draft M-5); titles never carry
   a price, cost, margin or discount; a new task type comes from a rule Modulus already applies.
+- **Common block, My tasks, My approvals** (Norma 2.4, 15 Dec 2026; `docs/DELIVERY-1.md` § 10): `BaseNav` under the ⌘K search
+  (Home, My tasks, My approvals, My deals `/my/deals`, Catalogue), badges `baseCounts`; `matrix.pub_taches` read for the signed-in
+  person by `src/server/integrations/matrix/tasks.ts` (`MODULUS_SUITE_TASKS` off | simulation | views), merged with Modulus's own
+  `published_tasks` (`src/server/dal/tasks.ts`); pages `/my/tasks`, `/my/approvals`; « To handle » on the home. A source string may
+  carry a final context (`'Open#fem'`) when Modulus's French differs from the charter's (`src/i18n/translate.ts`).
 - **Deployment** (`deploy/README.md`): one Coolify « Dockerfile » container behind Coolify's basic auth, `deploy/start.sh` with
   `MODULUS_SINGLE_CONTAINER=on` (migration, worker, server on 3800), `HEALTHCHECK` on `/api/health`; shared server of the Atrium suite:
   schema `modulus`, role `modulus_app` (still NOLOGIN until its password is set); the database and the host are never

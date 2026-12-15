@@ -4,10 +4,11 @@
 import type { RoleKey } from './roles';
 
 export type ScreenId =
-  | 'home' | 'customers' | 'customer' | 'deals' | 'deal' | 'configurator' | 'quotes' | 'quote' | 'sold' | 'soldConfig' | 'catalogue' | 'machine' | 'knowhow'
+  | 'home' | 'tasks' | 'approvals' | 'mydeals' | 'customers' | 'customer' | 'deals' | 'deal' | 'configurator' | 'quotes' | 'quote' | 'sold' | 'soldConfig' | 'catalogue' | 'machine' | 'knowhow'
   | 'questionnaires' | 'settings' | 'journal';
 
-export type Section = 'fixed' | 'commerce' | 'catalogue' | 'admin';
+/** `base`: the common block of the sidebar (Norma 2.4, COQUE.md § 2 bis), rendered by the charter's BaseNav. */
+export type Section = 'base' | 'commerce' | 'catalogue' | 'admin';
 
 export interface ScreenDef {
   id: ScreenId;
@@ -18,7 +19,10 @@ export interface ScreenDef {
 }
 
 export const SCREENS: readonly ScreenDef[] = [
-  { id: 'home', path: '/', title: 'Home', section: 'fixed', roles: 'all' },
+  { id: 'home', path: '/', title: 'Home', section: 'base', roles: 'all' },
+  { id: 'tasks', path: '/my/tasks', title: 'My tasks', section: 'base', roles: 'all' },
+  { id: 'approvals', path: '/my/approvals', title: 'My approvals', section: 'base', roles: 'all' },
+  { id: 'mydeals', path: '/my/deals', title: 'My deals', section: 'base', roles: 'all' },
   { id: 'customers', path: '/customers', title: 'Customers', section: 'commerce', roles: 'all' },
   { id: 'customer', path: '/customers/[code]', title: 'Customer', section: 'commerce', roles: 'all' },
   { id: 'deals', path: '/deals', title: 'Deals', section: 'commerce', roles: 'all' },
@@ -38,7 +42,7 @@ export const SCREENS: readonly ScreenDef[] = [
 
 export const SCREEN_BY_ID = Object.fromEntries(SCREENS.map((s) => [s.id, s])) as Record<ScreenId, ScreenDef>;
 
-export const SECTION_LABEL: Record<Exclude<Section, 'fixed'>, string> = {
+export const SECTION_LABEL: Record<Exclude<Section, 'base'>, string> = {
   commerce: 'Commerce', catalogue: 'Catalogue', admin: 'Administration',
 };
 

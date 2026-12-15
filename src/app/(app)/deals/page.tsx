@@ -48,7 +48,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             <Segmented value={filter} options={[
               { value: 'active', label: t('Active'), count: of('active').length, href: '/deals' },
               { value: 'closed', label: t('Closed'), count: of('closed').length, href: '/deals?filter=closed' },
-              { value: 'all', label: t('All'), count: all.length, href: '/deals?filter=all' },
+              { value: 'all', label: t('All#masc'), count: all.length, href: '/deals?filter=all' },
             ]} />
             <span className={s.muted}>{t('Weighted pipeline')} : <strong>{fmtKeur(pipeline, lang)}</strong></span>
           </div>

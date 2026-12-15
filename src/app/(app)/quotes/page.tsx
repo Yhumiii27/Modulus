@@ -42,13 +42,13 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         primary={can(viewer.roles, 'quote_request') ? <NewQuoteForm deals={dealOptions(w, viewer)} machines={machineOptions(w)} primary /> : undefined}
         actions={<ActionLink href="/print/questionnaire" label={t('Blank questionnaire (print)')} newTab />}
         toolbar={<Segmented value={filter} options={[
-          { value: 'open', label: t('Open'), count: of('open').length, href: '/quotes' },
+          { value: 'open', label: t('Open#fem'), count: of('open').length, href: '/quotes' },
           { value: 'late', label: t('Late or due'), count: of('late').length, href: '/quotes?filter=late' },
-          { value: 'all', label: t('All'), count: all.length, href: '/quotes?filter=all' },
+          { value: 'all', label: t('All#masc'), count: all.length, href: '/quotes?filter=all' },
         ]} />}
       />
       <KpiGrid>
-        <KpiTile label={t('Open')} value={of('open').length} sub={t('qualification or estimating')} />
+        <KpiTile label={t('Open#fem')} value={of('open').length} sub={t('qualification or estimating')} />
         <KpiTile label={t('Late')} value={all.filter((q) => isOpenQuote(q.state) && lateDays(q.receivedOn, q.targetDays, today) > 0).length} tone="alert" sub={t('beyond the target of their class')} />
         <KpiTile label={t('From Arche')} value={all.filter((q) => q.origin === 'arche').length} sub={t('machine needs of CAPEX, case 1')} />
         <KpiTile label={t('Average time')} value={avg == null ? '—' : `${fmtNum(avg, lang)} ${t('wd')}`} sub={`${t('targets')} : ${st.indicative} / ${st.quote} / ${st.firm} ${t('wd')} (D-11)`} />

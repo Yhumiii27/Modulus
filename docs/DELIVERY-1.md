@@ -218,3 +218,24 @@ Décision du propriétaire du 27 nov. 2026 (TA-1 à TA-16) : chaque outil publie
 - **Reste** : M-5 à Matrix (brouillon, `docs/DEMANDES.md`) ; « Mes tâches » / « Mes approbations » de Modulus sur
   `matrix.pub_taches` (charte `MyTasks`, `MyApprovals`) une fois la réunion appliquée ; décision à distance (phase 2) après
   l'échange de jeton de Clavis.
+
+## 10. Lot du 15 décembre 2026 : tronc commun des menus, Mes tâches et Mes approbations (Norma 2.4)
+
+Décision du propriétaire du 27 novembre 2026 (TA-11, TA-15, TA-16 ; `norma/charte/COQUE.md` § 2 bis) :
+
+- **Barre latérale** : le bloc commun `BaseNav` de la charte juste sous la recherche ⌘K — Accueil, Mes tâches, Mes
+  approbations, puis les deux entrées métier de Modulus (Mes affaires `/my/deals`, Catalogue `/catalogue`, § 2 bis.3) ; pastilles
+  `baseCounts` (tâches et approbations ouvertes de la personne dans toute la suite). L'ancienne entrée fixe « Accueil » est le
+  premier élément du bloc ; la section « Catalogue » garde ses entrées.
+- **Connecteur** `src/server/integrations/matrix/tasks.ts` : `matrix.pub_taches` filtrée sur la personne Clavis connectée
+  (`personne_id` ou `pour_le_compte_de`), `matrix.pub_taches_sources` pour le bandeau « source indisponible ». Variable
+  `MODULUS_SUITE_TASKS` off | simulation | views (défaut : simulation avec `MODULUS_SEED=demo`, off sinon ; simulation refusée
+  avec la graine de production). Jamais d'exception : vue illisible = bandeau « Matrix : source indisponible ». Les tâches
+  propres de Modulus (projection `published_tasks`) sont toujours montrées, sans doublon avec les lignes de Matrix
+  (`src/server/dal/tasks.ts`, `mergeTasks`).
+- **Pages** `/my/tasks` (liste, kanban, calendrier ; « Toute la suite » / « Cet outil », `?vue=`, `?portee=`), `/my/approvals`
+  (phase 1 : la décision se prend dans l'outil propriétaire — pour Modulus, sur la fiche de l'affaire ou le catalogue) et
+  `/my/deals` (affaires dont la personne est dans l'équipe).
+- **Accueil** : encart « À traiter » (trois premières tâches et approbations, vers Mes tâches) et « Mes affaires ».
+- **i18n** : le français de la charte (`TACHES_FR`) entre dans le dictionnaire ; une source peut porter un contexte final
+  (`'Open#fem'`, `'All#masc'`) pour garder le mot de Modulus à côté de celui de la charte (« Ouvrir », « Toutes »).
