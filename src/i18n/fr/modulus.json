@@ -60,7 +60,7 @@
   "Administrator": "Administrateur",
   "Alert before the end of a price list": "Alerte avant la fin d’une grille",
   "Alert before the end of a price list (days)": "Alerte avant la fin d’une grille (jours)",
-  "All": "Tous",
+  "All#masc": "Tous",
   "All categories": "Toutes catégories",
   "All types": "Tous les types",
   "Amendment": "Avenant",
@@ -407,7 +407,7 @@
   "Only case 1 comes from an Arche CAPEX": "Seul le cas 1 vient d’un CAPEX d’Arche",
   "Only published versions are configured; a deal keeps the version chosen.": "Seules les versions publiées se configurent ; une affaire garde la version choisie.",
   "Only the BOM of a draft version can be changed": "Seule la BOM d’une version brouillon se modifie",
-  "Open": "Ouverte",
+  "Open#fem": "Ouverte",
   "Open in the configurator": "Ouvrir dans le configurateur",
   "Open the configurator": "Ouvrir le configurateur",
   "Open the deal": "Ouvrir l’affaire",
@@ -873,5 +873,13 @@
   "Keystone refused to reserve the project number of the chrono: the order is not recorded (see the administrator)": "Keystone a refusé de réserver le numéro de projet du chrono : la commande n’est pas enregistrée (voir l’administrateur)",
   "Keystone cannot reserve the project number of the chrono now: the order is not recorded, try again in a moment": "Keystone ne peut pas réserver le numéro de projet du chrono pour l’instant : la commande n’est pas enregistrée, réessayez dans un moment",
   "Project number (chrono): reserved in Keystone when the order is recorded; never a Keystone project": "Numéro de projet (chrono) : réservé dans Keystone à l’enregistrement de la commande ; jamais un projet Keystone",
-  "Project number (chrono): given by the simulation when the order is recorded (not reserved in Keystone)": "Numéro de projet (chrono) : donné par la simulation à l’enregistrement de la commande (non réservé dans Keystone)"
+  "Project number (chrono): given by the simulation when the order is recorded (not reserved in Keystone)": "Numéro de projet (chrono) : donné par la simulation à l’enregistrement de la commande (non réservé dans Keystone)",
+  "Offer in progress": "Offre en cours",
+  "You are on the team of no deal": "Vous n’êtes dans l’équipe d’aucune affaire",
+  "Scope": "Portée",
+  "Whole suite": "Toute la suite",
+  "This tool": "Cet outil",
+  "Tasks of the other tools simulated (demonstration data set)": "Tâches des autres outils simulées (jeu de démonstration)",
+  "To handle": "À traiter",
+  "See my tasks": "Voir mes tâches"
 }

@@ -43,6 +43,13 @@ export type VectorMode = (typeof VECTOR_MODES)[number];
 export const KEYSTONE_NUMBERS_MODES = ['off', 'simulation', 'api'] as const;
 export type KeystoneNumbersMode = (typeof KEYSTONE_NUMBERS_MODES)[number];
 
+/**
+ * Tasks and approvals of the whole suite (Norma 2.4, contract taches-v1 § 4): off, simulation (fictitious rows of the other
+ * tools, for the demonstration) or views (matrix.pub_taches and pub_taches_sources, link granted by Matrix).
+ */
+export const SUITE_TASKS_MODES = ['off', 'simulation', 'views'] as const;
+export type SuiteTasksMode = (typeof SUITE_TASKS_MODES)[number];
+
 /** The PostgreSQL database (Modulus runs on PostgreSQL only), through a node-postgres pool, migrated and seeded by `npm run db:migrate`. */
 export interface DatabaseConfig {
   url: string;
@@ -85,6 +92,11 @@ export interface ModulusConfig {
    * before the order's transaction.
    */
   keystoneNumbers: { mode: KeystoneNumbersMode; url: string | null; key: string | null };
+  /**
+   * « My tasks » and « My approvals » (MODULUS_SUITE_TASKS): the person's rows of matrix.pub_taches. Default: simulation on a
+   * demonstration database (MODULUS_SEED=demo), off otherwise; simulation is refused with MODULUS_SEED=production.
+   */
+  suiteTasks: SuiteTasksMode;
   /** Secret values present in the environment: the logger masks them wherever they appear. */
   secrets: string[];
 }
@@ -173,6 +185,7 @@ const VARS = {
   VECTOR_API_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
   // Modulus's public address: the deep links of the tasks published to the suite (modulus.pub_taches, contract taches-v1).
   MODULUS_PUBLIC_URL: httpUrl.optional(),
+  MODULUS_SUITE_TASKS: z.enum(SUITE_TASKS_MODES, { message: 'must be "off", "simulation" or "views"' }).optional(),
   MODULUS_KEYSTONE_NUMBERS: z.enum(KEYSTONE_NUMBERS_MODES, { message: 'must be "off", "simulation" or "api"' }).optional(),
   MODULUS_KEYSTONE_URL: httpUrl.optional(),
   MODULUS_KEYSTONE_KEY: z.string().min(16, 'must be at least 16 characters').optional(),
@@ -303,6 +316,12 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
   }
   if (production && keystoneNumbersMode === 'simulation')
     warnings.push({ variable: 'MODULUS_KEYSTONE_NUMBERS', message: 'is "simulation" in production: the chrono numbers of the spare-parts orders are not reserved in Keystone' });
+  const seed: SeedMode = v.MODULUS_SEED ?? 'demo';
+  let suiteTasks: SuiteTasksMode = v.MODULUS_SUITE_TASKS ?? (seed === 'demo' ? 'simulation' : 'off');
+  if (suiteTasks === 'simulation' && seed === 'production') {
+    if (v.MODULUS_SUITE_TASKS) errors.push({ variable: 'MODULUS_SUITE_TASKS', message: 'must not be "simulation" with MODULUS_SEED=production (the simulation serves fictitious rows)' });
+    suiteTasks = 'off';
+  }
   const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL), urlPassword(v.VECTOR_API_URL), urlPassword(v.MODULUS_KEYSTONE_URL)].filter((s): s is string => !!s && s.length >= 4);
 
   return {
@@ -326,7 +345,8 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
       vector: { mode: vectorMode, url: v.VECTOR_API_URL ?? null, token: v.VECTOR_API_TOKEN ?? null, secret: v.VECTOR_API_SECRET ?? null },
       publicUrl: (v.MODULUS_PUBLIC_URL ?? DEFAULT_PUBLIC_URL).replace(/\/+$/, ''),
       keystoneNumbers: { mode: keystoneNumbersMode, url: v.MODULUS_KEYSTONE_URL ?? null, key: v.MODULUS_KEYSTONE_KEY ?? null },
-      seed: v.MODULUS_SEED ?? 'demo',
+      suiteTasks,
+      seed,
       seedExplicit: v.MODULUS_SEED != null,
       clock: v.MODULUS_CLOCK ?? null,
       log: { level: v.LOG_LEVEL ?? 'info', format: v.LOG_FORMAT ?? (production ? 'json' : 'pretty') },

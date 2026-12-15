@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import SAME from './same-in-french.json';
-import { FR_FILES } from './fr';
+import { FR_CHARTER, FR_FILES } from './fr';
 import { FR_RULES } from './fr-rules';
 import { frExact } from './translate';
 
@@ -85,6 +85,7 @@ describe('French completeness', () => {
         if (fr === en) conflicts.push(`${file}: "${en}" is not translated`);
         const prev = seen.get(en);
         if (prev !== undefined && prev !== fr) conflicts.push(`${file}: "${en}" → "${fr}" / "${prev}"`);
+        if (Object.hasOwn(FR_CHARTER, en) && FR_CHARTER[en] !== fr) conflicts.push(`${file}: "${en}" → "${fr}" / charter "${FR_CHARTER[en]}"`);
         seen.set(en, fr);
       }
     expect(conflicts).toEqual([]);

@@ -36,12 +36,16 @@ async function main(): Promise<void> {
   check((home.body.match(/<h1[ >]/g) ?? []).length === 1 && home.body.includes('class="coque-title"'), 'one page title <h1>');
   const crumb = /class="coque-crumb">([\s\S]*?)<\/div>/.exec(home.body)?.[1] ?? '';
   check(!crumb.includes('Modulus'), 'the breadcrumb does not repeat the tool name');
+  // Norma 2.4 common block (COQUE.md § 2 bis): Home, My tasks, My approvals, My deals, Catalogue, right under the page search.
+  check(/coque-base-nav[\s\S]*Accueil[\s\S]*Mes tâches[\s\S]*Mes approbations[\s\S]*Mes affaires[\s\S]*Catalogue/.test(aside), 'the common block of the suite in the sidebar');
+  check(home.body.includes('À traiter'), 'the home shows the « To handle » box');
 
   for (const [path, text] of [
     ['/deals', 'AF-2026-0049'], ['/deals?filter=all', 'AF-2026-0031'], ['/configurator', 'Options du catalogue'], ['/configurator?machine=EMP-400', 'Détection incendie renforcée'],
     ['/quotes', 'DC-2026-0019'], ['/quotes?filter=all', 'DC-2026-0014'], ['/sold', 'CV-2025-0002'], ['/catalogue', 'EMP-200'], ['/catalogue?tab=options', 'OPT-CAP-01'],
     ['/catalogue?tab=prices', 'GRILLE-2027'], ['/knowhow', 'Machines standard × options'], ['/admin/questionnaires', 'Tronc commun'], ['/admin/settings', 'Délai cible de réponse'],
-    ['/journal', 'Exporter (CSV)'],
+    ['/journal', 'Exporter (CSV)'], ['/my/tasks', 'Toute la suite'], ['/my/tasks?vue=kanban', 'Cet outil'], ['/my/tasks?vue=calendrier&mode=semaine', 'Mes tâches'],
+    ['/my/tasks?portee=outil', 'Revue d’offre'], ['/my/approvals', 'Mes approbations'], ['/my/deals', 'Mes affaires'],
   ] as const) {
     const r = await get(path, 'sales_director');
     check(r.status === 200 && r.body.includes(text), `${path} opens for the sales director`);

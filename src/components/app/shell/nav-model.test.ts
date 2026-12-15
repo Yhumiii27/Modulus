@@ -1,3 +1,4 @@
+import { baseNavProblems } from '@norma/charte/ds/base-nav';
 import { describe, expect, it } from 'vitest';
 import { SECTION_LABEL } from '@/config/screens';
 import { makeT } from '@/i18n/translate';
@@ -15,6 +16,14 @@ describe('sidebar model', () => {
     const n = buildNav(['sales'], '/deals/AF-2026-0042', { deals: 4 });
     const e = n.sections.find((s) => s.key === 'commerce')!.entries.find((x) => x.id === 'deals')!;
     expect(e).toMatchObject({ active: true, count: 4 });
+  });
+  it('the common block of Norma 2.4 comes first: Home, My tasks, My approvals, My deals, Catalogue, with the suite\'s badges', () => {
+    const n = buildNav(['reader'], '/my/tasks', {}, { tasks: 3, approvals: 0 });
+    expect(baseNavProblems(n.base)).toEqual([]);
+    expect(n.base.map((e) => [e.id, e.href])).toEqual([['home', '/'], ['tasks', '/my/tasks'], ['approvals', '/my/approvals'], ['mydeals', '/my/deals'], ['catalogue', '/catalogue']]);
+    expect(n.base.find((e) => e.id === 'tasks')!.badge).toBe(3);
+    expect(n.base.find((e) => e.id === 'approvals')!.badge).toBeUndefined();
+    expect(n.sections.flatMap((s) => s.entries.map((e) => e.id))).not.toContain('home');
   });
   it('every section title is translated into French', () => {
     const fr = makeT('fr');

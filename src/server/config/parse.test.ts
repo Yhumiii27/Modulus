@@ -143,4 +143,13 @@ describe('parseConfig', () => {
     expect(CONFIG_VARIABLES).toContain('DATABASE_URL');
     expect(CONFIG_VARIABLES.some((v) => v.startsWith('KEYSTONE_'))).toBe(false);
   });
+  it('MODULUS_SUITE_TASKS: simulation on a demo database, off otherwise; simulation refused with the production seed', () => {
+    expect(parse({}).config.suiteTasks).toBe('simulation');
+    expect(parse({ MODULUS_SEED: 'production' }).config.suiteTasks).toBe('off');
+    expect(parse({ MODULUS_SUITE_TASKS: 'views' }).config.suiteTasks).toBe('views');
+    expect(vars(parse({ MODULUS_SUITE_TASKS: 'live' }).errors)).toEqual(['MODULUS_SUITE_TASKS']);
+    const refused = parse({ MODULUS_SEED: 'production', MODULUS_SUITE_TASKS: 'simulation' });
+    expect(vars(refused.errors)).toEqual(['MODULUS_SUITE_TASKS']);
+    expect(refused.config.suiteTasks).toBe('off');
+  });
 });

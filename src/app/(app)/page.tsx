@@ -7,6 +7,9 @@ import { KpiGrid, KpiTile } from '@/components/app/Kpi';
 import { SectionCard } from '@/components/app/SectionCard';
 import { EmptyState } from '@/components/app/EmptyState';
 import { Table, Td, Th } from '@norma/charte/ds/Table';
+import { TOOL_NAMES } from '@norma/charte/ds/base-nav';
+import { isLate, isOpen } from '@norma/charte/ds/task-rules';
+import type { ToolCode } from '@norma/charte/ds/ToolLogo';
 import { conversionRate, weightedPipeline } from '@/domain/deals';
 import { proposeForCatalogue, unsoldSince } from '@/domain/knowhow';
 import { answerDays, dueOn, lateDays } from '@/domain/quotes';
@@ -15,19 +18,23 @@ import { DEAL_STATES, DEAL_STATE_LABEL, isActiveDeal, isOpenQuote, type DealStat
 import { NewDealForm, NewQuoteForm } from '@/features/commerce/forms';
 import { draftContent, offerReview } from '@/server/commerce/core';
 import s from '@/features/commerce/pages.module.css';
-import { LateTag } from '@/features/commerce/tags';
+import { DealTag, LateTag } from '@/features/commerce/tags';
 import { Notice } from '@/features/commerce/view';
 import { addDaysIso } from '@/lib/dates';
 import { fmtDate, fmtKeur, fmtNum, fmtPct } from '@/lib/format';
 import { businessToday } from '@/server/clock';
-import { dealAccess, loadWorld } from '@/server/dal/world';
+import { allTasksOf } from '@/server/dal/tasks';
+import { dealAccess, inTeam, loadWorld } from '@/server/dal/world';
 import { getI18n, getViewer } from '@/server/session';
 import { customerOptions, dealOptions, machineOptions, subsidiaryOptions } from '@/features/commerce/options';
 
 export default async function HomePage() {
   const [{ t, lang }, viewer, today] = await Promise.all([getI18n(), getViewer(), businessToday()]);
-  const w = await loadWorld(today);
+  const [w, tasks] = await Promise.all([loadWorld(today), allTasksOf(viewer, today)]);
   const deals = w.rows.dealRows;
+  // « To handle » (COQUE.md § 2 bis.2): the first three open tasks and approvals of the person, the earliest due first.
+  const toHandle = tasks.rows.filter(isOpen).sort((a, b) => (a.echeance ?? '9999').localeCompare(b.echeance ?? '9999')).slice(0, 3);
+  const myDeals = deals.filter((d) => isActiveDeal(d.state) && inTeam(w, viewer, d.id)).sort((a, b) => b.ref.localeCompare(a.ref));
   const visible = (id: string) => dealAccess(w, viewer, id).prices;
   const kpiDeals = deals.map((d) => ({ state: d.state as DealState, amountKeur: visible(d.id) ? w.dealAmount(d.id) : null, probability: d.probability, closedOn: d.state === 'open' || d.state === 'quoting' || d.state === 'offer_sent' ? null : d.updatedAt.toISOString().slice(0, 10) }));
   const pipeline = weightedPipeline(kpiDeals);
@@ -69,6 +76,30 @@ export default async function HomePage() {
       </KpiGrid>
       <Notice>{t('Indicators computed on display from the deals, offers and quotation requests (never stored)')} · {fmtDate(today, lang)}.</Notice>
       <div className={s.grid2}>
+        <SectionCard title={t('To handle')} actions={<Link href="/my/tasks" className={s.muted}>{t('See my tasks')}</Link>}>
+          {toHandle.length ? (
+            <ul className={s.list}>
+              {toHandle.map((r) => (
+                <li key={`${r.outil}:${r.tache_id}`} className={s.item}>
+                  <span><a href={r.lien} className={s.ref}>{r.objet_ref ?? r.type_libelle}</a> <span className={s.muted}>{r.titre}</span></span>
+                  <span className={s.muted}>{TOOL_NAMES[r.outil as ToolCode] ?? r.outil}{r.echeance ? ` · ${r.echeance === today ? t('today') : fmtDate(r.echeance, lang)}` : ''}{isLate(r, today) ? ` · ${t('late')}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState>{t('Nothing waits for you')}</EmptyState>}
+        </SectionCard>
+        <SectionCard title={t('My deals')} actions={<Link href="/my/deals" className={s.muted}>{t('Open')}</Link>}>
+          {myDeals.length ? (
+            <ul className={s.list}>
+              {myDeals.slice(0, 5).map((d) => (
+                <li key={d.id} className={s.item}>
+                  <span><Link href={`/deals/${d.ref}`} className={s.ref}>{d.ref}</Link> <span className={s.muted}>{w.customerBy.get(d.customerId)?.name}</span></span>
+                  <DealTag state={d.state} t={t} />
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState>{t('You are on the team of no deal')}</EmptyState>}
+        </SectionCard>
         <SectionCard title={t('Pipeline by state')} hint={t('Amount of the deals (sale price) whose prices you see')}>
           <div className={s.bars}>
             {byState.map((b) => (
