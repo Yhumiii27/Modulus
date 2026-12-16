@@ -50,8 +50,8 @@
   height: 24px;
   flex: none;
   border-radius: 50%;
-  background: var(--color-neutral-800);
-  color: var(--color-neutral-200);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   display: grid;
   place-items: center;
   font-size: var(--text-micro);

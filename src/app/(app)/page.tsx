@@ -67,7 +67,7 @@ export default async function HomePage() {
         actions={can(viewer.roles, 'quote_request') ? <NewQuoteForm deals={dealOptions(w, viewer)} machines={machineOptions(w)} /> : undefined}
       />
       <KpiGrid min={170}>
-        <KpiTile size="lg" label={t('Weighted pipeline')} value={fmtKeur(pipeline, lang)} sub={`${deals.filter((d) => isActiveDeal(d.state)).length} ${t('active deals')} · ${t('Σ amount × probability')}`} />
+        <KpiTile size="lg" lead label={t('Weighted pipeline')} value={fmtKeur(pipeline, lang)} sub={`${deals.filter((d) => isActiveDeal(d.state)).length} ${t('active deals')} · ${t('Σ amount × probability')}`} />
         <KpiTile size="lg" label={t('Deals to quote')} value={toQuote.length} sub={t('open or quoting')} />
         <KpiTile size="lg" label={t('Quotation requests late or due')} value={late.length} tone={late.length ? 'alert' : 'default'} sub={t('beyond or at the target of their class')} />
         <KpiTile size="lg" label={t('Offers waiting for a review')} value={pendingReviews.length} tone={pendingReviews.length ? 'alert' : 'default'} sub={`${t('beyond')} ${fmtKeur(w.settings.reviewAboveKeur, lang)} ${t('or an option “never done”')} (D-8)`} />

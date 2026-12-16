@@ -11,7 +11,7 @@
 .tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 1px solid var(--color-divider); padding-bottom: var(--space-2); }
 .tab { padding: var(--space-2) var(--space-4); border-radius: var(--radius-md); color: var(--color-neutral-300); text-decoration: none; font-size: var(--text-ui); }
 .tab:hover { color: var(--color-text); background: var(--color-section); }
-.tabOn { color: var(--color-text); background: var(--color-section); }
+.tabOn, .tabOn:hover { color: var(--color-on-accent); background: var(--color-accent); } /* Norma 3.5: the chosen tab is filled with the accent (COQUE.md § 1 bis) */
 .pipe { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; font-size: var(--text-small); color: var(--color-neutral-400); }
 .step { padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--color-section); color: var(--color-neutral-300); }
 .stepOn { background: var(--color-accent-900); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-accent-700); }
@@ -43,7 +43,7 @@
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .thread { display: flex; flex-direction: column; gap: var(--space-4); }
 .msg { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--space-3); }
-.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--color-section); display: flex; align-items: center; justify-content: center; font-size: var(--text-small); color: var(--color-neutral-300); }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--color-accent); display: flex; align-items: center; justify-content: center; font-size: var(--text-small); color: var(--color-on-accent); }
 .msgHead { font-size: var(--text-small); color: var(--color-neutral-400); }
 .check { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-divider); font-size: var(--text-ui); }
 .ok { color: var(--color-accent); }
