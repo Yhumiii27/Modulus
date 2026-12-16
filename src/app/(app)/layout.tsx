@@ -28,7 +28,6 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const entra = authMode() === 'entra';
   const personas = entra ? [] : DEMO_PERSONAS.map((p) => ({ role: p.role, name: p.name, initials: initialsOf(p.name) }));
   const jar = await cookies();
-  const folded = (jar.get('modulus-nav')?.value ?? '').split(',').filter(Boolean);
   const counts = {
     deals: w.rows.dealRows.filter((d) => isActiveDeal(d.state)).length,
     quotes: w.rows.quoteRows.filter((q) => isOpenQuote(q.state)).length,
@@ -47,7 +46,6 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
               account={entra ? { name: viewer.name, initials: viewer.initials, roles: viewer.roles } : null}
               counts={counts}
               baseCounts={baseCounts(tasks.rows)}
-              folded={folded}
             />
           }
         >
