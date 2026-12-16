@@ -8,7 +8,7 @@ export type ScreenId =
   | 'questionnaires' | 'settings' | 'journal';
 
 /** `base`: the common block of the sidebar (Norma 2.4, COQUE.md § 2 bis), rendered by the charter's BaseNav. */
-export type Section = 'base' | 'commerce' | 'catalogue' | 'admin';
+export type Section = 'base' | 'commerce' | 'knowhow' | 'admin';
 
 export interface ScreenDef {
   id: ScreenId;
@@ -32,9 +32,9 @@ export const SCREENS: readonly ScreenDef[] = [
   { id: 'quote', path: '/quotes/[code]', title: 'Quotation request', section: 'commerce', roles: 'all' },
   { id: 'sold', path: '/sold', title: 'Sold configurations', section: 'commerce', roles: 'all' },
   { id: 'soldConfig', path: '/sold/[code]', title: 'Sold configuration', section: 'commerce', roles: 'all' },
-  { id: 'catalogue', path: '/catalogue', title: 'Standard machines', section: 'catalogue', roles: 'all' },
-  { id: 'machine', path: '/catalogue/[code]', title: 'Standard machine', section: 'catalogue', roles: 'all' },
-  { id: 'knowhow', path: '/knowhow', title: 'Know-how map', section: 'catalogue', roles: 'all' },
+  { id: 'catalogue', path: '/catalogue', title: 'Standard machines', section: 'base', roles: 'all' },
+  { id: 'machine', path: '/catalogue/[code]', title: 'Standard machine', section: 'base', roles: 'all' },
+  { id: 'knowhow', path: '/knowhow', title: 'Know-how map', section: 'knowhow', roles: 'all' },
   { id: 'questionnaires', path: '/admin/questionnaires', title: 'Standard questionnaires', section: 'admin', roles: 'all' },
   { id: 'settings', path: '/admin/settings', title: 'Lead times and thresholds', section: 'admin', roles: 'all' },
   { id: 'journal', path: '/journal', title: 'Journal', section: 'admin', roles: ['admin', 'sales_director'] },
@@ -43,7 +43,7 @@ export const SCREENS: readonly ScreenDef[] = [
 export const SCREEN_BY_ID = Object.fromEntries(SCREENS.map((s) => [s.id, s])) as Record<ScreenId, ScreenDef>;
 
 export const SECTION_LABEL: Record<Exclude<Section, 'base'>, string> = {
-  commerce: 'Commerce', catalogue: 'Catalogue', admin: 'Administration',
+  commerce: 'Commerce', knowhow: 'Know-how', admin: 'Administration',
 };
 
 /** The list screen of an object screen (the sidebar entry lit on a sheet). */

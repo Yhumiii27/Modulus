@@ -1,4 +1,6 @@
 import { baseNavProblems } from '@norma/charte/ds/base-nav';
+import { railProblem, railRows } from '@norma/charte/ds/coque-rules';
+import { ROLE_KEYS } from '@/config/roles';
 import { describe, expect, it } from 'vitest';
 import { SECTION_LABEL } from '@/config/screens';
 import { makeT } from '@/i18n/translate';
@@ -8,7 +10,7 @@ import { buildNav } from './nav-model';
 describe('sidebar model', () => {
   it('the journal is for the administrator and the sales director only', () => {
     const sales = buildNav(['sales'], '/');
-    expect(sales.sections.map((s) => s.key)).toEqual(['commerce', 'catalogue', 'admin']);
+    expect(sales.sections.map((s) => s.key)).toEqual(['commerce', 'knowhow', 'admin']);
     expect(sales.sections.find((s) => s.key === 'admin')!.entries.map((e) => e.id)).not.toContain('journal');
     expect(buildNav(['admin'], '/').sections.find((s) => s.key === 'admin')!.entries.map((e) => e.id)).toContain('journal');
   });
@@ -24,6 +26,21 @@ describe('sidebar model', () => {
     expect(n.base.find((e) => e.id === 'tasks')!.badge).toBe(3);
     expect(n.base.find((e) => e.id === 'approvals')!.badge).toBeUndefined();
     expect(n.sections.flatMap((s) => s.entries.map((e) => e.id))).not.toContain('home');
+  });
+  it('one-level bar of Norma 3.4: Commerce, Know-how (one page: an entry), Administration; no second catalogue entry', () => {
+    const n = buildNav(['admin'], '/knowhow');
+    expect(n.sections.map((s) => [s.key, s.single])).toEqual([['commerce', false], ['knowhow', true], ['admin', false]]);
+    expect(n.sections.find((s) => s.key === 'commerce')!.entries.map((e) => e.id)).toEqual(['customers', 'deals', 'configurator', 'quotes', 'sold']);
+    expect(n.sections.flatMap((s) => s.entries.map((e) => e.id))).not.toContain('catalogue');
+    expect(n.sections.find((s) => s.key === 'knowhow')!.active).toBe(true);
+  });
+  it('every role\'s bar fits a 1366 × 768 screen (railProblem of Norma 3.4)', () => {
+    for (const role of ROLE_KEYS) {
+      const n = buildNav([role], '/');
+      const shape = { base: n.base.length, sections: n.sections.length };
+      expect(railProblem(shape), role).toBeNull();
+      expect(railRows(shape), role).toBe(9);
+    }
   });
   it('every section title is translated into French', () => {
     const fr = makeT('fr');

@@ -79,26 +79,25 @@
     min-height: var(--touch-target);
   }
 }
-.beta { display: flex; padding: 0 var(--space-3) var(--space-2); }
+.beta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-divider);
+}
 
-/* Rail of icons (Norma 3.3, norma/charte/COQUE.md § 2 ter, > 1024 px): the beta mark shrinks to its icon, centred like the
-   entries; its word stays read by assistive technologies and given as a tooltip (title of the tag). The "View as" / account
-   menu, opened from the rail, keeps the width of the expanded sidebar. */
+.betaNote {
+  font-size: var(--text-micro);
+  color: var(--color-neutral-500);
+  white-space: normal;
+}
+
+/* Rail of icons (Norma 3.3, norma/charte/COQUE.md § 2 ter, > 1024 px): the "View as" / account menu, opened from the rail,
+   keeps the width of the expanded sidebar. */
 @media (min-width: 1025px) {
-  :global(.coque-side.is-narrow) .beta {
-    justify-content: center;
-    padding: 0 0 var(--space-2);
-  }
-
-  :global(.coque-side.is-narrow) .betaLabel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   :global(.coque-side.is-narrow) .menu {
     right: auto;
     width: calc(var(--shell-sidebar-w) - 28px);

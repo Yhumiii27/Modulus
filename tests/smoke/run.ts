@@ -22,7 +22,9 @@ async function main(): Promise<void> {
   const home = await get('/', 'sales_director');
   check(home.status === 200 && home.body.includes('Pipeline pondéré'), 'the home page opens in French by default');
   check(home.body.includes('AF-2026-0042'), 'the home page shows the offer waiting for a review');
-  check(!/maquette/i.test(home.body) && home.body.includes('Bêta'), 'no mockup banner; a discreet beta mark');
+  // Norma 3.4 (COQUE.md § 2 quater): the sidebar's footer is the person alone; the discreet beta mark is in the person's menu.
+  const foot = /<div class="coque-side-foot">[\s\S]*?<\/aside>/.exec(home.body)?.[0] ?? '';
+  check(!/maquette/i.test(home.body) && foot.includes('coque-user') && !foot.includes('Bêta'), 'no mockup banner; the footer is the person alone (beta mark in the person\'s menu)');
   const csp = home.headers.get('content-security-policy') ?? '';
   check(csp.includes("default-src 'self'") && csp.includes('nonce-'), 'the page carries a Content-Security-Policy with a nonce');
   check(home.headers.get('x-content-type-options') === 'nosniff', 'X-Content-Type-Options: nosniff');
